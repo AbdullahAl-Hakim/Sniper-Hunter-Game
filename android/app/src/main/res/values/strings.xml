@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RIMBA Sniper Hunter</string>
+    <string name="title_activity_main">RIMBA Sniper Hunter</string>
+    <string name="package_name">com.hakim.rimbasniper</string>
+    <string name="custom_url_scheme">com.hakim.rimbasniper</string>
+</resources>
