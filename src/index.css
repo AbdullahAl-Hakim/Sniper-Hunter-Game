@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #11150e;
+  --color-moss: #1c2416;
+  --color-fern: #2f3b24;
+  --color-bone: #ece5d0;
+  --color-reed: #a9a587;
+  --color-blaze: #ff6a1f;
+  --color-brass: #c9a55a;
+  --font-display: "Big Shoulders Display", "Barlow Condensed", Impact, sans-serif;
+  --font-hud: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #0b0e09;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-hud);
+  color: var(--color-bone);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* teks HUD tetap terbaca di atas pemandangan terang */
+  .hud-shadow {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.75),
+      0 0 14px rgba(0, 0, 0, 0.45);
+  }
+
+  .plate {
+    background: linear-gradient(180deg, rgba(17, 21, 14, 0.78), rgba(17, 21, 14, 0.62));
+    border: 1px solid rgba(236, 229, 208, 0.14);
+    backdrop-filter: blur(6px);
+  }
+
+  /* garis ukur ala kartu lapangan */
+  .rule-ticks {
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgba(236, 229, 208, 0.35) 0 1px,
+      transparent 1px 8px
+    );
+  }
+
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(236, 229, 208, 0.25) transparent;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes banner-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    letter-spacing: 0.3em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes flash-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.anim-rise {
+  animation: rise-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.anim-toast {
+  animation: toast-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.anim-banner {
+  animation: banner-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.anim-flash {
+  animation: flash-out 0.45s ease-out both;
+}
+.anim-pulse {
+  animation: pulse-dot 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise,
+  .anim-toast,
+  .anim-banner {
+    animation-duration: 0.01s;
+  }
+  .anim-pulse {
+    animation: none;
+  }
+}
+
+button:focus-visible,
+[role="radio"]:focus-visible,
+[role="switch"]:focus-visible {
+  outline: 2px solid var(--color-blaze);
+  outline-offset: 3px;
+}
