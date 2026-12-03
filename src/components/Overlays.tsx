@@ -23,10 +23,14 @@ export function Loading({ error }: { error: string | null }) {
 export function Pause({
   hud,
   onResume,
+  onSettings,
+  onAdmin,
   onEnd,
 }: {
   hud: HudState | null;
   onResume: () => void;
+  onSettings: () => void;
+  onAdmin?: () => void;
   onEnd: () => void;
 }) {
   return (
@@ -60,6 +64,22 @@ export function Pause({
           >
             LANJUTKAN
           </button>
+          <button
+            type="button"
+            onClick={onSettings}
+            className="border border-bone/30 px-6 py-2.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-blaze hover:text-bone"
+          >
+            Pengaturan
+          </button>
+          {onAdmin && hud?.gameMode === "sandbox" && (
+            <button
+              type="button"
+              onClick={onAdmin}
+              className="border border-emerald-400/50 bg-emerald-400/10 px-6 py-2.5 text-lg font-medium tracking-wide text-emerald-300 transition-colors hover:bg-emerald-400 hover:text-ink"
+            >
+              Panel Spawn [F2]
+            </button>
+          )}
           <button
             type="button"
             onClick={onEnd}
@@ -99,9 +119,30 @@ export function Results({
       <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 py-10">
         <div className="anim-rise">
           <div className="flex items-center gap-3 text-[12px] font-semibold tracking-[0.34em] text-reed">
-            <span>LAPORAN PERBURUAN</span>
+            <span>
+              {s.gameMode === "mission"
+                ? "LAPORAN MISI"
+                : s.gameMode === "practice"
+                  ? "LAPORAN LATIHAN"
+                  : s.gameMode === "sandbox"
+                    ? "LAPORAN SANDBOX"
+                    : "LAPORAN PERBURUAN"}
+            </span>
             <span className="rule-ticks h-2 flex-1 opacity-60" />
           </div>
+
+          {s.gameMode === "mission" && s.missionTitle && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <span className="font-display text-2xl font-bold tracking-wide text-bone">{s.missionTitle}</span>
+              <span
+                className={`px-2.5 py-0.5 text-xs font-bold tracking-[0.2em] uppercase ${
+                  s.missionDone ? "bg-blaze text-ink" : "border border-bone/30 text-reed"
+                }`}
+              >
+                {s.missionDone ? `SELESAI · +$${fmt(s.missionReward ?? 0)}` : "BELUM SELESAI"}
+              </span>
+            </div>
+          )}
 
           <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2">
             <div className="tnum font-display text-[clamp(5rem,18vw,10rem)] leading-[0.8] font-black text-bone">{fmt(s.score)}</div>
@@ -121,6 +162,32 @@ export function Results({
             <Stat label="TERJAUH" value={s.longest ? String(s.longest) : "—"} unit={s.longest ? "m" : undefined} />
             <Stat label="PELURU" value={String(s.shots)} />
           </div>
+
+          {/* ─────────── ringkasan keuangan & kontrak ─────────── */}
+          {s.gameMode !== "practice" && s.gameMode !== "sandbox" && (
+            <div className="plate mt-6 grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
+              <div>
+                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">HADIAH TROFI</div>
+                <div className="tnum mt-0.5 font-data text-xl font-semibold text-bone">+${fmt(s.moneyEarned)}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">
+                  {s.gameMode === "mission"
+                    ? s.missionDone
+                      ? "HADIAH MISI (SELESAI)"
+                      : "HADIAH MISI (GAGAL)"
+                    : `BONUS KONTRAK (${s.contractsCompleted} SELESAI)`}
+                </div>
+                <div className="tnum mt-0.5 font-data text-xl font-semibold text-blaze">
+                  +${fmt(s.gameMode === "mission" ? (s.missionReward ?? 0) : s.contractBonus)}
+                </div>
+              </div>
+              <div className="sm:border-l sm:border-bone/15 sm:pl-4">
+                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">TOTAL SALDO</div>
+                <div className="tnum mt-0.5 font-data text-2xl font-semibold text-brass">${fmt(s.totalMoney)}</div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-8">
             <div className="text-[11px] font-semibold tracking-[0.28em] text-reed">
@@ -142,7 +209,10 @@ export function Results({
                         {t.zoneLabel} · {t.distance} m{t.moving ? " · bergerak" : ""}
                       </div>
                     </div>
-                    <span className="tnum font-display text-2xl font-bold text-blaze">+{fmt(t.points)}</span>
+                    <div className="tnum text-right leading-tight">
+                      <div className="font-display text-2xl font-bold text-blaze">+{fmt(t.points)}</div>
+                      {t.cash > 0 && <div className="font-data text-xs text-brass">+${fmt(t.cash)}</div>}
+                    </div>
                   </li>
                 ))}
               </ul>

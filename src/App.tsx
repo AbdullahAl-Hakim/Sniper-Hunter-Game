@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import AdminPanel from "./components/AdminPanel";
 import Hud from "./components/Hud";
-import Menu from "./components/Menu";
+import Menu, { type MenuOptions } from "./components/Menu";
 import { Loading, Pause, Results } from "./components/Overlays";
+import SettingsModal from "./components/SettingsModal";
+import Workshop from "./components/Workshop";
 import { Game } from "./game/Game";
-import type { GameOptions, HudState, ShotResult, Summary, Trophy } from "./game/types";
+import { loadProfile, loadSettings, saveProfile, saveSettings } from "./game/armory";
+import { MISSIONS, loadCompletedMissions } from "./game/missions";
+import type { GameSettings, HudState, PlayerProfile, ShotResult, Summary, Trophy } from "./game/types";
 
 type Screen = "loading" | "menu" | "play" | "pause" | "result";
 
@@ -20,9 +25,27 @@ export default function App() {
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [flash, setFlash] = useState(0);
-  const [opts, setOpts] = useState<GameOptions>({ assist: true, camMode: "selalu" });
+  const [opts, setOpts] = useState<MenuOptions>({
+    assist: true,
+    camMode: "selalu",
+    gameMode: "hunt",
+    mapId: "lembah",
+    missionId: MISSIONS[0].id,
+    timeOfDay: "pagi",
+    weather: "cerah",
+  });
+  const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
+  const [completedMissions, setCompletedMissions] = useState<string[]>(() => loadCompletedMissions());
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [workshopOpen, setWorkshopOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const adminOpenRef = useRef(false);
+  adminOpenRef.current = adminOpen;
   const [best, setBest] = useState(0);
   const [touch, setTouch] = useState(false);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   useEffect(() => {
     let game: Game | null = null;
@@ -55,15 +78,29 @@ export default function App() {
             setMessage({ id, text });
             later(() => setMessage((cur) => (cur && cur.id === id ? null : cur)), 2800);
           },
-          onPause: () => setScreen("pause"),
+          onPause: () => {
+            if (!adminOpenRef.current) setScreen("pause");
+          },
+          onAdminToggle: () => {
+            setAdminOpen((prev) => {
+              const next = !prev;
+              gameRef.current?.setAdminOpen(next);
+              return next;
+            });
+          },
           onEnd: (s) => {
             setSummary(s);
             setBest(s.best);
+            setProfile(loadProfile());
+            setCompletedMissions(loadCompletedMissions());
+            setSettingsOpen(false);
+            setAdminOpen(false);
             setScreen("result");
           },
           onFlash: () => setFlash((f) => f + 1),
         });
         gameRef.current = game;
+        game.applySettings(settingsRef.current);
         // hook pengujian: buka dengan #debug untuk mengakses instance dari konsol
         if (window.location.hash.includes("debug")) (window as unknown as { __rimba?: Game }).__rimba = game;
         setTouch(game.isTouch);
@@ -83,23 +120,62 @@ export default function App() {
     };
   }, []);
 
-  const start = useCallback(() => {
-    setToasts([]);
-    setResult(null);
-    setMessage(null);
-    setSummary(null);
-    gameRef.current?.start(opts);
-    setScreen("play");
-  }, [opts]);
+  const handleProfileChange = useCallback((next: PlayerProfile) => {
+    setProfile(next);
+    saveProfile(next);
+  }, []);
+
+  const handleSettingsChange = useCallback((next: GameSettings) => {
+    setSettings(next);
+    saveSettings(next);
+    gameRef.current?.applySettings(next);
+  }, []);
+
+  const start = useCallback(
+    (override?: Partial<MenuOptions>) => {
+      const merged = override ? { ...opts, ...override } : opts;
+      setWorkshopOpen(false);
+      setSettingsOpen(false);
+      setAdminOpen(false);
+      setToasts([]);
+      setResult(null);
+      setMessage(null);
+      setSummary(null);
+      gameRef.current?.start({ ...merged, loadout: profile.loadout });
+      setScreen("play");
+    },
+    [opts, profile.loadout],
+  );
 
   const resume = useCallback(() => {
+    setSettingsOpen(false);
+    setAdminOpen(false);
     gameRef.current?.resume();
     setScreen("play");
   }, []);
 
-  const endSession = useCallback(() => gameRef.current?.endSession(), []);
+  const openAdminFromPause = useCallback(() => {
+    setSettingsOpen(false);
+    setAdminOpen(true);
+    setScreen("play");
+    gameRef.current?.resume();
+    gameRef.current?.setAdminOpen(true);
+  }, []);
+
+  const closeAdmin = useCallback(() => {
+    setAdminOpen(false);
+    gameRef.current?.setAdminOpen(false);
+  }, []);
+
+  const endSession = useCallback(() => {
+    setSettingsOpen(false);
+    gameRef.current?.endSession();
+  }, []);
 
   const toMenu = useCallback(() => {
+    setSettingsOpen(false);
+    setProfile(loadProfile());
+    setCompletedMissions(loadCompletedMissions());
     gameRef.current?.toMenu();
     setScreen("menu");
   }, []);
@@ -118,9 +194,49 @@ export default function App() {
       {flash > 0 && screen === "play" && <div key={flash} className="anim-flash pointer-events-none absolute inset-0 bg-black" />}
 
       {screen === "loading" && <Loading error={error} />}
-      {screen === "menu" && <Menu opts={opts} onChange={setOpts} onStart={start} best={best} touch={touch} />}
-      {screen === "pause" && <Pause hud={hud} onResume={resume} onEnd={endSession} />}
+      {screen === "menu" && (
+        <Menu
+          opts={opts}
+          onChange={setOpts}
+          onStart={start}
+          onPreviewMap={(id) => gameRef.current?.previewMap(id)}
+          onPreviewEnvironment={(t, w) => gameRef.current?.previewEnvironment(t, w)}
+          onOpenWorkshop={() => setWorkshopOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          profile={profile}
+          completedMissions={completedMissions}
+          best={best}
+          touch={touch}
+        />
+      )}
+      {screen === "pause" && (
+        <Pause
+          hud={hud}
+          onResume={resume}
+          onSettings={() => setSettingsOpen(true)}
+          onAdmin={openAdminFromPause}
+          onEnd={endSession}
+        />
+      )}
+      {screen === "play" && adminOpen && gameRef.current && (
+        <AdminPanel game={gameRef.current} onClose={closeAdmin} />
+      )}
       {screen === "result" && summary && <Results s={summary} onAgain={start} onMenu={toMenu} />}
+
+      {workshopOpen && screen === "menu" && (
+        <Workshop
+          profile={profile}
+          onProfileChange={handleProfileChange}
+          onClose={() => setWorkshopOpen(false)}
+        />
+      )}
+      {settingsOpen && (screen === "menu" || screen === "pause") && (
+        <SettingsModal
+          settings={settings}
+          onSettingsChange={handleSettingsChange}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
     </main>
   );
 }

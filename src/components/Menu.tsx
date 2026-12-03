@@ -1,12 +1,34 @@
-import type { CamMode, GameOptions } from "../game/types";
+import { useState } from "react";
+import latihanImg from "../assets/cards/latihan.jpg";
+import lembahImg from "../assets/cards/lembah.jpg";
+import saljuImg from "../assets/cards/salju.jpg";
+import savanaImg from "../assets/cards/savana.jpg";
+import { computeLoadout } from "../game/armory";
+import { MISSIONS, getMission } from "../game/missions";
+import type { CamMode, GameMode, GameOptions, MapId, PlayerProfile, TimeOfDay, WeatherKind } from "../game/types";
+import { MAPS, MAP_ORDER } from "../game/world";
+
+export type MenuOptions = Omit<GameOptions, "loadout">;
 
 interface Props {
-  opts: GameOptions;
-  onChange: (o: GameOptions) => void;
-  onStart: () => void;
+  opts: MenuOptions;
+  onChange: (o: MenuOptions) => void;
+  onStart: (override?: Partial<MenuOptions>) => void;
+  onPreviewMap: (id: MapId) => void;
+  onPreviewEnvironment: (t: TimeOfDay, w: WeatherKind) => void;
+  onOpenWorkshop: () => void;
+  onOpenSettings: () => void;
+  profile: PlayerProfile;
+  completedMissions: string[];
   best: number;
   touch: boolean;
 }
+
+const MAP_IMG: Record<MapId, string> = {
+  lembah: lembahImg,
+  salju: saljuImg,
+  savana: savanaImg,
+};
 
 function Segmented<T extends string>({
   label,
@@ -21,8 +43,8 @@ function Segmented<T extends string>({
 }) {
   return (
     <div role="radiogroup" aria-label={label}>
-      <div className="mb-1.5 text-[11px] font-semibold tracking-[0.28em] text-reed uppercase">{label}</div>
-      <div className="inline-flex flex-wrap border border-bone/20 bg-ink/50 p-0.5">
+      <div className="mb-1 text-[10px] font-semibold tracking-[0.28em] text-reed uppercase">{label}</div>
+      <div className="inline-flex flex-wrap border border-bone/20 bg-ink/70 p-0.5">
         {options.map((o) => {
           const active = o.value === value;
           return (
@@ -32,12 +54,16 @@ function Segmented<T extends string>({
               role="radio"
               aria-checked={active}
               onClick={() => onChange(o.value)}
-              className={`px-3.5 py-2 text-[15px] font-medium tracking-wide transition-colors ${
+              className={`px-3 py-1.5 text-sm font-medium tracking-wide transition-colors ${
                 active ? "bg-bone text-ink" : "text-bone/75 hover:bg-bone/10 hover:text-bone"
               }`}
             >
               {o.label}
-              {o.hint && <span className={`ml-1.5 font-data text-[11px] ${active ? "text-ink/65" : "text-blaze"}`}>{o.hint}</span>}
+              {o.hint && (
+                <span className={`ml-1.5 font-data text-[11px] ${active ? "text-ink/65" : "text-blaze"}`}>
+                  {o.hint}
+                </span>
+              )}
             </button>
           );
         })}
@@ -55,14 +81,20 @@ function Key({ children }: { children: React.ReactNode }) {
 }
 
 const KEYS: [string, string[]][] = [
+  ["Jalan · Lari", ["WASD", "Shift"]],
+  ["Lompat · Jongkok · Tiarap", ["Spasi", "C", "Z"]],
   ["Bidik", ["Mouse", "← ↑ ↓ →"]],
-  ["Tembak", ["Klik kiri", "Spasi"]],
+  ["Tembak", ["Klik kiri"]],
   ["Teropong", ["Klik kanan", "F"]],
   ["Zoom 4–24×", ["Scroll", "+ −"]],
-  ["Tahan napas", ["Shift"]],
+  ["Tahan napas (teropong)", ["Shift"]],
+  ["Mode Thermal (teropong)", ["N"]],
+  ["Tandai target (teropong)", ["T"]],
+  ["Panggil satwa", ["H"]],
   ["Zero teropong", ["Q", "E"]],
   ["Isi ulang", ["R"]],
-  ["Mode kamera peluru", ["C"]],
+  ["Mode kamera peluru", ["V"]],
+  ["Ubah angin (latihan)", ["G"]],
   ["Suara · Jeda", ["M", "Esc"]],
 ];
 
@@ -72,130 +104,579 @@ const STEPS: [string, string][] = [
   ["Lepaskan", "Tahan napas agar bidikan diam, lalu tembak. Bunyi letusan tiba belakangan; kawanan baru kabur setelah mendengarnya."],
 ];
 
-export default function Menu({ opts, onChange, onStart, best, touch }: Props) {
+function windLabel(mult: number): string {
+  if (mult >= 1.3) return `Angin Kencang (×${mult.toFixed(2).replace(".", ",")})`;
+  if (mult <= 0.95) return `Angin Ringan (×${mult.toFixed(1).replace(".", ",")})`;
+  return `Angin Sedang (×${mult.toFixed(1).replace(".", ",")})`;
+}
+
+export default function Menu({
+  opts,
+  onChange,
+  onStart,
+  onPreviewMap,
+  onPreviewEnvironment,
+  onOpenWorkshop,
+  onOpenSettings,
+  profile,
+  completedMissions,
+  best,
+  touch,
+}: Props) {
+  const [step, setStep] = useState<"hub" | GameMode>("hub");
+
+  const computed = computeLoadout(profile.loadout);
+  const selectedMission = getMission(opts.missionId);
+  const keysList: [string, string[]][] = KEYS.map(([label, keys]) =>
+    label.startsWith("Zoom") ? [`Zoom 4–${computed.zoomMax}×`, keys] : [label, keys]
+  );
+
+  const curTime: TimeOfDay = opts.timeOfDay ?? "pagi";
+  const curWeather: WeatherKind = opts.weather ?? "cerah";
+
+  const openHunt = () => {
+    onChange({ ...opts, gameMode: "hunt" });
+    onPreviewMap(opts.mapId);
+    onPreviewEnvironment(curTime, curWeather);
+    setStep("hunt");
+  };
+
+  const openMission = () => {
+    const m = getMission(opts.missionId);
+    onChange({ ...opts, gameMode: "mission", missionId: m.id });
+    onPreviewMap(m.mapId);
+    onPreviewEnvironment("pagi", "cerah");
+    setStep("mission");
+  };
+
+  const openPractice = () => {
+    onChange({ ...opts, gameMode: "practice" });
+    onPreviewMap("lembah");
+    onPreviewEnvironment("pagi", "cerah");
+    setStep("practice");
+  };
+
+  const openSandbox = () => {
+    onChange({ ...opts, gameMode: "sandbox" });
+    onPreviewMap(opts.mapId);
+    onPreviewEnvironment(curTime, curWeather);
+    setStep("sandbox");
+  };
+
   return (
     <div className="scroll-thin absolute inset-0 overflow-y-auto font-hud">
-      <div className="pointer-events-none fixed inset-0 bg-ink/80 lg:bg-transparent lg:bg-[linear-gradient(100deg,rgba(11,14,9,.95)_0%,rgba(11,14,9,.84)_36%,rgba(11,14,9,.3)_68%,rgba(11,14,9,.12)_100%)]" />
+      {/* Vignette gelap halus agar kartu vertikal menyala kontras */}
+      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.84)_0%,rgba(8,11,7,0.42)_45%,rgba(8,11,7,0.88)_100%)]" />
 
-      <div className="relative mx-auto grid min-h-full max-w-[1440px] grid-cols-1 gap-10 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,580px)_1fr] lg:gap-14 lg:px-16 lg:py-14">
-        {/* ─────────── judul & mulai ─────────── */}
-        <section className="anim-rise flex flex-col justify-center">
-          <div className="flex items-center gap-3 text-[12px] font-semibold tracking-[0.34em] text-reed">
-            <span>SNIPER HUNTER</span>
-            <span className="rule-ticks h-2 w-24 opacity-70" />
-            <span>3D</span>
+      <div className="relative mx-auto flex min-h-full max-w-[1440px] flex-col justify-between gap-5 px-4 py-5 sm:px-8 sm:py-6 lg:px-10">
+        {/* ─────────── Top Header Bar ─────────── */}
+        <header className="anim-rise flex flex-wrap items-center justify-between gap-4 border-b border-bone/15 pb-3.5">
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.34em] text-reed">
+              <span>SNIPER HUNTER</span>
+              <span className="rule-ticks h-1.5 w-16 opacity-70" />
+              <span>3D</span>
+            </div>
+            <h1 className="relative mt-0.5 w-fit font-display text-5xl leading-[0.82] font-black tracking-[-0.01em] text-bone hud-shadow sm:text-6xl">
+              RIMBA
+              <svg
+                viewBox="0 0 40 40"
+                className="absolute -right-[0.38em] top-[0.02em] h-[0.34em] w-[0.34em]"
+                aria-hidden="true"
+              >
+                <circle cx="20" cy="20" r="13" fill="none" stroke="#ff6a1f" strokeWidth="2.6" />
+                <path d="M20 0v14M20 26v14M0 20h14M26 20h14" stroke="#ff6a1f" strokeWidth="2.6" />
+                <circle cx="20" cy="20" r="2.4" fill="#ff6a1f" />
+              </svg>
+            </h1>
           </div>
 
-          <h1 className="relative mt-3 w-fit font-display text-[clamp(5.5rem,17vw,11.5rem)] leading-[0.8] font-black tracking-[-0.01em] text-bone">
-            RIMBA
-            <svg viewBox="0 0 40 40" className="absolute -right-[0.34em] top-[0.02em] h-[0.3em] w-[0.3em]" aria-hidden="true">
-              <circle cx="20" cy="20" r="13" fill="none" stroke="#ff6a1f" strokeWidth="2.5" />
-              <path d="M20 0v14M20 26v14M0 20h14M26 20h14" stroke="#ff6a1f" strokeWidth="2.5" />
-              <circle cx="20" cy="20" r="2.4" fill="#ff6a1f" />
-            </svg>
-          </h1>
-
-          <p className="mt-6 max-w-[30em] text-xl leading-snug text-bone/90 sm:text-2xl">
-            Lima belas peluru. Angin lembah yang terus berubah. Ukur jarak, tahan napas, lalu ikuti pelurumu sampai ke
-            sasaran.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-5">
-            <Segmented<"on" | "off">
-              label="Pemandu balistik"
-              value={opts.assist ? "on" : "off"}
-              onChange={(v) => onChange({ ...opts, assist: v === "on" })}
-              options={[
-                { value: "on", label: "Aktif" },
-                { value: "off", label: "Mati", hint: "skor ×1,5" },
-              ]}
-            />
-            <Segmented<CamMode>
-              label="Kamera peluru"
-              value={opts.camMode}
-              onChange={(v) => onChange({ ...opts, camMode: v })}
-              options={[
-                { value: "selalu", label: "Selalu" },
-                { value: "kena", label: "Saat kena sasaran" },
-                { value: "mati", label: "Mati" },
-              ]}
-            />
-          </div>
-
-          <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <button
-              type="button"
-              autoFocus
-              onClick={onStart}
-              className="group inline-flex items-center gap-4 bg-blaze px-8 py-4 font-display text-3xl font-black tracking-wide text-ink transition-colors hover:bg-[#ff8442] active:translate-y-px"
-            >
-              MULAI BERBURU
-              <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
-                ▸
-              </span>
-            </button>
-            <div className="leading-tight">
-              <div className="text-[11px] font-semibold tracking-[0.28em] text-reed">REKOR</div>
-              <div className="tnum font-data text-2xl font-semibold text-bone">
-                {best > 0 ? best.toLocaleString("id-ID") : "—"}
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2 sm:gap-5">
+              <div className="leading-tight">
+                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed">REKOR</div>
+                <div className="tnum font-data text-lg font-semibold text-bone">
+                  {best > 0 ? best.toLocaleString("id-ID") : "—"}
+                </div>
+              </div>
+              <div className="h-7 w-px bg-bone/15" />
+              <div className="leading-tight">
+                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed">DANA</div>
+                <div className="tnum font-data text-lg font-semibold text-brass">
+                  ${profile.money.toLocaleString("id-ID")}
+                </div>
+              </div>
+              <div className="hidden h-7 w-px bg-bone/15 sm:block" />
+              <div className="hidden leading-tight sm:block">
+                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">LOADOUT</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-display text-lg leading-none font-bold tracking-wide text-bone">
+                    {computed.rifleLabel}
+                  </span>
+                  {computed.suppressed && (
+                    <span className="border border-brass/50 bg-brass/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-[0.16em] text-brass uppercase">
+                      PEREDAM
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <p className="mt-5 text-[15px] tracking-wide text-reed">
-            Rusa · babi hutan · serigala · beruang — 5 peluru per magasin, senapan bolt-action.
-          </p>
-        </section>
-
-        {/* ─────────── kartu lapangan ─────────── */}
-        <aside className="flex items-end lg:justify-end">
-          <div className="plate anim-rise w-full max-w-[460px] p-5 sm:p-6" style={{ animationDelay: ".12s" }}>
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold tracking-wide text-bone">KARTU LAPANGAN</h2>
-              <span className="font-data text-[11px] text-reed">.308 · 830 m/dtk</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenWorkshop}
+                className="border border-brass/70 bg-brass/20 px-4 py-2.5 text-sm font-bold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:bg-blaze hover:text-ink"
+              >
+                BENGKEL &amp; TOKO
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="border border-bone/30 bg-ink/70 px-3.5 py-2.5 text-sm font-semibold tracking-[0.18em] text-bone/90 uppercase backdrop-blur-xs transition-colors hover:border-bone hover:text-bone"
+              >
+                PENGATURAN
+              </button>
             </div>
-            <div className="rule-ticks mt-2 h-2 opacity-60" />
+          </div>
+        </header>
 
-            <ol className="mt-4 space-y-2.5">
-              {STEPS.map(([title, body], i) => (
-                <li key={title} className="grid grid-cols-[1.6rem_1fr] gap-x-2">
-                  <span className="font-data text-sm font-semibold text-blaze">{String(i + 1).padStart(2, "0")}</span>
-                  <p className="text-[15px] leading-snug text-bone/85">
-                    <b className="font-semibold tracking-wide text-bone">{title}.</b> {body}
-                  </p>
-                </li>
-              ))}
-            </ol>
+        {/* ─────────── HUB VIEW: 4 Tall Vertical Scenic Mode Cards ─────────── */}
+        {step === "hub" ? (
+          <section className="flex flex-1 flex-col justify-center py-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+              {[
+                {
+                  id: "hunt",
+                  num: "01",
+                  tag: "3 PETA · KONTRAK ACAK",
+                  title: "BERBURU BEBAS",
+                  desc: "Jelajahi Lembah Rimba, Puncak Salju, atau Sabana Senja secara bebas dengan kontrak berburu dinamis.",
+                  cta: "PILIH PETA",
+                  img: lembahImg,
+                  onClick: openHunt,
+                  delay: "0.04s",
+                },
+                {
+                  id: "mission",
+                  num: "02",
+                  tag: `${completedMissions.length}/${MISSIONS.length} MISI SELESAI`,
+                  title: "MISI BERBURU",
+                  desc: "Lima operasi terarah di berbagai bioma dengan target spesifik dan hadiah uang besar.",
+                  cta: "PILIH MISI",
+                  img: saljuImg,
+                  onClick: openMission,
+                  delay: "0.09s",
+                },
+                {
+                  id: "practice",
+                  num: "03",
+                  tag: "100–400 M · AMUNISI ∞",
+                  title: "LATIHAN",
+                  desc: "Lapangan tembak dengan papan sasaran statis 100–400 m, sasaran bergerak 150 m, dan kontrol angin.",
+                  cta: "BUKA LAPANGAN",
+                  img: latihanImg,
+                  onClick: openPractice,
+                  delay: "0.14s",
+                },
+                {
+                  id: "sandbox",
+                  num: "04",
+                  tag: "SPAWN ADMIN · AMUNISI ∞",
+                  title: "SANDBOX",
+                  desc: "Mode percobaan bebas: spawn hewan 3D di depanmu, bekukan AI, atur angin, dan uji semua senjata.",
+                  cta: "PILIH ARENA",
+                  img: savanaImg,
+                  onClick: openSandbox,
+                  delay: "0.19s",
+                },
+              ].map((card) => (
+                <div
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={card.onClick}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      card.onClick();
+                    }
+                  }}
+                  style={{ animationDelay: card.delay }}
+                  className="group anim-rise relative flex min-h-[360px] cursor-pointer flex-col justify-between overflow-hidden border-2 border-emerald-400/55 bg-ink shadow-[0_0_26px_rgba(16,185,129,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-[0_0_38px_rgba(52,211,153,0.34)] sm:min-h-[460px] lg:min-h-[540px]"
+                >
+                  <img
+                    src={card.img}
+                    alt={card.title}
+                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.08)_36%,rgba(8,11,7,0.28)_62%,rgba(8,11,7,0.94)_100%)]" />
 
-            <div className="mt-5 border-t border-bone/15 pt-4">
-              {touch ? (
-                <p className="text-[15px] leading-snug text-bone/85">
-                  <b className="font-semibold text-bone">Layar sentuh.</b> Geser layar untuk membidik. Tombol tembak,
-                  teropong, napas, zoom, dan zero muncul di layar.
-                </p>
-              ) : (
-                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
-                  {KEYS.map(([label, keys]) => (
-                    <div key={label} className="contents">
-                      <dt className="text-[15px] text-bone/85">{label}</dt>
-                      <dd className="flex justify-end gap-1.5">
-                        {keys.map((k) => (
-                          <Key key={k}>{k}</Key>
-                        ))}
-                      </dd>
+                  {/* Top badge */}
+                  <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
+                    <span className="border border-bone/30 bg-ink/70 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                      {card.tag}
+                    </span>
+                    <span className="font-data text-xs font-semibold text-bone/80 hud-shadow">{card.num}</span>
+                  </div>
+
+                  {/* Bottom title + orange CTA */}
+                  <div className="relative z-10 p-5 sm:p-6">
+                    <h2 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-5xl">
+                      {card.title}
+                    </h2>
+                    <p className="mt-2.5 text-sm leading-snug text-bone/90 hud-shadow sm:text-base">{card.desc}</p>
+                    <div className="mt-5 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all group-hover:brightness-110">
+                      <span>{card.cta}</span>
+                      <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
+                        ▸
+                      </span>
                     </div>
-                  ))}
-                </dl>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : (
+          /* ─────────── SUB-CARD VIEW (hunt / mission / practice) ─────────── */
+          <section className="anim-rise flex flex-1 flex-col justify-between gap-4">
+            <div>
+              {/* Top sub-header */}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep("hub")}
+                    className="border border-bone/35 bg-ink/75 px-3.5 py-2 text-sm font-semibold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:text-blaze"
+                  >
+                    ← Kembali
+                  </button>
+                  <div>
+                    <div className="text-[10px] font-semibold tracking-[0.28em] text-reed uppercase hud-shadow">
+                      {step === "hunt"
+                        ? "BERBURU BEBAS"
+                        : step === "mission"
+                          ? `MISI BERBURU · ${completedMissions.length}/${MISSIONS.length} SELESAI`
+                          : step === "sandbox"
+                            ? "MODE PERCOBAAN · PANEL SPAWN [F2]"
+                            : "MODE LATIHAN"}
+                    </div>
+                    <h2 className="font-display text-3xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-4xl">
+                      {step === "hunt"
+                        ? "PILIH ARENA BERBURU"
+                        : step === "mission"
+                          ? "PILIH OPERASI MISI"
+                          : step === "sandbox"
+                            ? "PILIH ARENA SANDBOX"
+                            : "LAPANGAN TEMBAK"}
+                    </h2>
+                  </div>
+                </div>
+
+                {/* Quick options inline */}
+                <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2">
+                  <Segmented<"on" | "off">
+                    label="Pemandu balistik"
+                    value={opts.assist ? "on" : "off"}
+                    onChange={(v) => onChange({ ...opts, assist: v === "on" })}
+                    options={[
+                      { value: "on", label: "Aktif" },
+                      { value: "off", label: "Mati", hint: "×1,5" },
+                    ]}
+                  />
+                  <Segmented<CamMode>
+                    label="Kamera peluru"
+                    value={opts.camMode}
+                    onChange={(v) => onChange({ ...opts, camMode: v })}
+                    options={[
+                      { value: "selalu", label: "Selalu" },
+                      { value: "kena", label: "Kena" },
+                      { value: "mati", label: "Mati" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* ── HUNT & SANDBOX: Pemilih Waktu & Cuaca + 3 Tall Vertical Biome Poster Cards ── */}
+              {(step === "hunt" || step === "sandbox") && (
+                <>
+                  <div className="plate mb-4 flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+                    <Segmented<TimeOfDay>
+                      label="Waktu berburu"
+                      value={curTime}
+                      onChange={(t) => {
+                        onChange({ ...opts, timeOfDay: t });
+                        onPreviewEnvironment(t, curWeather);
+                      }}
+                      options={[
+                        { value: "pagi", label: "Pagi" },
+                        { value: "siang", label: "Siang" },
+                        { value: "senja", label: "Senja" },
+                        { value: "malam", label: "Malam" },
+                      ]}
+                    />
+                    <Segmented<WeatherKind>
+                      label="Cuaca"
+                      value={curWeather}
+                      onChange={(w) => {
+                        onChange({ ...opts, weather: w });
+                        onPreviewEnvironment(curTime, w);
+                      }}
+                      options={[
+                        { value: "cerah", label: "Cerah" },
+                        { value: "kabut", label: "Kabut Tebal" },
+                        { value: "hujan", label: opts.mapId === "salju" ? "Salju Turun" : "Hujan" },
+                      ]}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5">
+                  {MAP_ORDER.map((id, idx) => {
+                    const m = MAPS[id];
+                    const active = opts.mapId === id;
+                    const mode: GameMode = step === "sandbox" ? "sandbox" : "hunt";
+                    return (
+                      <div
+                        key={id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          onChange({ ...opts, gameMode: mode, mapId: id });
+                          onPreviewMap(id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onChange({ ...opts, gameMode: mode, mapId: id });
+                            onPreviewMap(id);
+                          }
+                        }}
+                        className={`group relative flex min-h-[380px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 sm:min-h-[450px] lg:min-h-[500px] ${
+                          active
+                            ? "border-emerald-300 shadow-[0_0_36px_rgba(52,211,153,0.4)]"
+                            : "border-emerald-500/40 hover:-translate-y-0.5 hover:border-emerald-300/90"
+                        }`}
+                      >
+                        <img
+                          src={MAP_IMG[id]}
+                          alt={m.name}
+                          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.06)_36%,rgba(8,11,7,0.34)_64%,rgba(8,11,7,0.95)_100%)]" />
+
+                        <div className="relative z-10 flex items-center justify-between p-4">
+                          <span className="border border-bone/30 bg-ink/70 px-2.5 py-0.5 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                            {step === "sandbox" ? `SANDBOX 0${idx + 1}` : `ARENA 0${idx + 1}`}
+                          </span>
+                          <span className="border border-brass/50 bg-ink/75 px-2.5 py-0.5 font-data text-[11px] font-semibold text-brass backdrop-blur-xs">
+                            {windLabel(m.windMult)}
+                          </span>
+                        </div>
+
+                        <div className="relative z-10 p-5">
+                          <div className="text-[11px] font-semibold tracking-[0.22em] text-emerald-300 uppercase hud-shadow">
+                            {m.climate}
+                          </div>
+                          <h3 className="mt-0.5 font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow">
+                            {m.name}
+                          </h3>
+                          <p className="mt-1.5 text-sm leading-snug text-bone/90 hud-shadow">{m.subtitle}</p>
+                          <div className="mt-2 font-data text-xs text-reed">
+                            {step === "sandbox" ? "Tekan F2 di dalam game untuk Panel Spawn & AI" : m.habitat}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const next: MenuOptions = { ...opts, gameMode: mode, mapId: id };
+                              onChange(next);
+                              onStart(next);
+                            }}
+                            className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-4 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                          >
+                            {step === "sandbox" ? "MULAI SANDBOX ▸" : "MULAI BERBURU ▸"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  </div>
+                </>
+              )}
+
+              {/* ── MISSION: 5 Tall Vertical Mission Poster Cards ── */}
+              {step === "mission" && (
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+                  {MISSIONS.map((m, idx) => {
+                    const active = selectedMission.id === m.id;
+                    const done = completedMissions.includes(m.id);
+                    const mapSpec = MAPS[m.mapId];
+                    return (
+                      <div
+                        key={m.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          onChange({ ...opts, gameMode: "mission", missionId: m.id, mapId: m.mapId });
+                          onPreviewMap(m.mapId);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onChange({ ...opts, gameMode: "mission", missionId: m.id, mapId: m.mapId });
+                            onPreviewMap(m.mapId);
+                          }
+                        }}
+                        className={`group relative flex min-h-[390px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 lg:min-h-[490px] ${
+                          active
+                            ? "border-emerald-300 shadow-[0_0_32px_rgba(52,211,153,0.4)]"
+                            : "border-emerald-500/40 hover:-translate-y-0.5 hover:border-emerald-300/90"
+                        }`}
+                      >
+                        <img
+                          src={MAP_IMG[m.mapId]}
+                          alt={m.title}
+                          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.75)_0%,rgba(8,11,7,0.1)_34%,rgba(8,11,7,0.45)_60%,rgba(8,11,7,0.96)_100%)]" />
+
+                        <div className="relative z-10 flex items-start justify-between gap-2 p-3.5">
+                          <div className="flex flex-col gap-1">
+                            <span className="w-fit border border-bone/30 bg-ink/75 px-2 py-0.5 font-data text-[10px] font-semibold tracking-[0.14em] text-bone uppercase backdrop-blur-xs">
+                              {mapSpec.name}
+                            </span>
+                            {done && (
+                              <span className="w-fit bg-emerald-400 px-2 py-0.5 text-[10px] font-bold tracking-[0.16em] text-ink uppercase">
+                                SELESAI ✓
+                              </span>
+                            )}
+                          </div>
+                          <span className="tnum border border-brass/50 bg-ink/80 px-2 py-0.5 font-data text-xs font-bold text-brass backdrop-blur-xs">
+                            +${m.reward.toLocaleString("id-ID")}
+                          </span>
+                        </div>
+
+                        <div className="relative z-10 p-4">
+                          <div className="font-data text-[10px] tracking-[0.2em] text-emerald-300 uppercase hud-shadow">
+                            MISI 0{idx + 1} · {m.locationLabel}
+                          </div>
+                          <h3 className="mt-1 font-display text-2xl leading-[0.95] font-black tracking-wide text-bone hud-shadow">
+                            {m.title}
+                          </h3>
+                          <div className="mt-1.5 text-xs font-medium text-bone/85 hud-shadow">{m.habitatLabel}</div>
+                          <div className="mt-2 border-t border-bone/20 pt-2 text-xs leading-snug text-bone/90">
+                            {m.objectiveText}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const next: MenuOptions = { ...opts, gameMode: "mission", missionId: m.id, mapId: m.mapId };
+                              onChange(next);
+                              onStart(next);
+                            }}
+                            className="mt-3.5 flex w-full items-center justify-center gap-1.5 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-3 py-2.5 font-display text-xl font-black tracking-wider text-ink uppercase shadow-[0_6px_18px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                          >
+                            MULAI MISI ▸
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* ── PRACTICE: Tall Poster Card + Range Controls ── */}
+              {step === "practice" && (
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr]">
+                  <div className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden border-2 border-emerald-300 bg-ink shadow-[0_0_32px_rgba(52,211,153,0.3)] lg:min-h-[500px]">
+                    <img
+                      src={latihanImg}
+                      alt="Lapangan Latihan"
+                      className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.1)_38%,rgba(8,11,7,0.45)_65%,rgba(8,11,7,0.95)_100%)]" />
+                    <div className="relative z-10 p-4">
+                      <span className="border border-bone/30 bg-ink/75 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                        100–400 M · AMUNISI ∞
+                      </span>
+                    </div>
+                    <div className="relative z-10 p-5">
+                      <h3 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow">
+                        LAPANGAN TEMBAK
+                      </h3>
+                      <p className="mt-2 text-sm leading-snug text-bone/90 hud-shadow">
+                        Sasaran statis 100–400 m + sasaran bergerak 150 m. Tekan <Key>G</Key> untuk atur angin.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: MenuOptions = { ...opts, gameMode: "practice", mapId: "lembah" };
+                          onChange(next);
+                          onStart(next);
+                        }}
+                        className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                      >
+                        MULAI LATIHAN ▸
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="plate p-5">
+                      <h3 className="font-display text-2xl font-bold tracking-wide text-bone">PANDUAN MENEMBAK</h3>
+                      <div className="rule-ticks mt-2 h-1.5 opacity-60" />
+                      <ol className="mt-4 space-y-3">
+                        {STEPS.map(([title, body], i) => (
+                          <li key={title} className="grid grid-cols-[1.6rem_1fr] gap-x-2">
+                            <span className="font-data text-sm font-semibold text-blaze">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                            <p className="text-sm leading-snug text-bone/85">
+                              <b className="font-semibold tracking-wide text-bone">{title}.</b> {body}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div className="plate p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-2xl font-bold tracking-wide text-bone">KONTROL</h3>
+                        <span className="tnum font-data text-[11px] text-reed">
+                          {computed.rifleLabel} · {Math.round(computed.muzzleV)} m/dtk
+                        </span>
+                      </div>
+                      <div className="rule-ticks mt-2 h-1.5 opacity-60" />
+                      <div className="mt-4">
+                        {touch ? (
+                          <p className="text-base leading-snug text-bone/85">
+                            <b className="font-semibold text-bone">Layar sentuh.</b> Geser layar untuk membidik. Tombol
+                            tembak, teropong, napas, zoom, dan zero muncul otomatis di layar.
+                          </p>
+                        ) : (
+                          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
+                            {keysList.map(([label, keys]) => (
+                              <div key={label} className="contents">
+                                <dt className="text-sm text-bone/85">{label}</dt>
+                                <dd className="flex justify-end gap-1.5">
+                                  {keys.map((k) => (
+                                    <Key key={k}>{k}</Key>
+                                  ))}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
-
-            <div className="mt-4 border-t border-bone/15 pt-3 font-data text-[12px] leading-relaxed text-reed">
-              <span className="text-bone">Skor</span> = nilai hewan × zona + 1/meter + 100 bila bergerak
-              <br />
-              Kepala ×2 · Jantung–paru ×1,6 · Leher ×1,3 · Badan ×0,7
-            </div>
-          </div>
-        </aside>
+          </section>
+        )}
       </div>
     </div>
   );
