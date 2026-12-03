@@ -1,9 +1,51 @@
+import type { Contract, Loadout } from "./armory";
+import type { GameMode, MissionProgress } from "./missions";
+import type { MapId } from "./world";
+
+export type {
+  AttachmentSlot,
+  AttachmentSpec,
+  ComputedLoadout,
+  Contract,
+  ContractKind,
+  GameSettings,
+  GraphicsQuality,
+  Loadout,
+  MagazineId,
+  MuzzleId,
+  OpticId,
+  PlayerProfile,
+  RifleId,
+  RifleSpec,
+  UnderbarrelId,
+} from "./armory";
+export type { GameMode, MissionProgress, MissionSpec } from "./missions";
+export type { MapId, MapSpec } from "./world";
+
 export type CamMode = "selalu" | "kena" | "mati";
+export type Posture = "stand" | "crouch" | "prone";
+export type TimeOfDay = "pagi" | "siang" | "senja" | "malam";
+export type WeatherKind = "cerah" | "kabut" | "hujan";
+
+export interface SpottedMarker {
+  id: number;
+  name: string;
+  dist: number;
+  x: number; // 0..1 viewport X
+  y: number; // 0..1 viewport Y
+  wounded: boolean;
+}
 
 export interface GameOptions {
   /** Pemandu balistik: tampilkan titik jatuh peluru di teropong */
   assist: boolean;
   camMode: CamMode;
+  loadout: Loadout;
+  gameMode: GameMode;
+  mapId: MapId;
+  missionId?: string;
+  timeOfDay?: TimeOfDay;
+  weather?: WeatherKind;
 }
 
 export interface HudState {
@@ -37,6 +79,27 @@ export interface HudState {
   assist: boolean;
   muted: boolean;
   freeLook: boolean;
+  posture: Posture;
+  sprinting: boolean;
+  moving: boolean;
+  noise: number; // 0..1
+  inCover: boolean;
+  rifleLabel: string;
+  suppressed: boolean;
+  money: number;
+  earnedMoney: number;
+  contracts: Contract[];
+  zoomMax: number;
+  gameMode: GameMode;
+  mapLabel: string;
+  mission: MissionProgress | null;
+  windLocked: boolean;
+  hasThermal: boolean;
+  thermalOn: boolean;
+  timeOfDay: TimeOfDay;
+  weather: WeatherKind;
+  callCooldown: number; // 0..1 (0 = siap)
+  spotted: SpottedMarker[];
 }
 
 export interface Trophy {
@@ -45,6 +108,7 @@ export interface Trophy {
   zoneLabel: string;
   distance: number;
   points: number;
+  cash: number;
   moving: boolean;
   bled: boolean;
 }
@@ -68,6 +132,14 @@ export interface Summary {
   best: number;
   newBest: boolean;
   assist: boolean;
+  moneyEarned: number;
+  contractBonus: number;
+  totalMoney: number;
+  contractsCompleted: number;
+  gameMode: GameMode;
+  missionTitle?: string;
+  missionDone?: boolean;
+  missionReward?: number;
 }
 
 export interface GameCallbacks {
@@ -76,6 +148,7 @@ export interface GameCallbacks {
   onResult: (r: ShotResult) => void;
   onMessage: (m: string) => void;
   onPause: () => void;
+  onAdminToggle?: () => void;
   onEnd: (s: Summary) => void;
   onFlash: () => void;
 }
