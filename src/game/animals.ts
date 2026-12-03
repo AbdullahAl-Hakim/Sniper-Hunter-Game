@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { EYE, WATER_LEVEL, WORLD_RADIUS, findSpot, heightAt, mulberry32 } from "./world";
 import { SOUND_SPEED } from "./ballistics";
+import { createExternalAnimalRig, preloadAnimalModels, type ExternalAnimalRig } from "./animalModels";
+import type { MissionSpec, Posture } from "./types";
 
 /* ───────────────────────── zona tembak ───────────────────────── */
 
@@ -171,7 +173,7 @@ export const SPECIES: Record<string, SpeciesSpec> = {
   },
 };
 
-const POPULATION: Record<string, number> = { rusa_jantan: 3, rusa_betina: 4, babi: 3, serigala: 2, beruang: 1 };
+const POPULATION: Record<string, number> = { rusa_jantan: 7, rusa_betina: 9, babi: 6, serigala: 5, beruang: 3 };
 
 /* ───────────────────────── model ───────────────────────── */
 
@@ -469,6 +471,12 @@ export interface Hit {
 
 let nextId = 1;
 const _ext = new THREE.Vector3();
+const _ray = new THREE.Raycaster();
+const _rayDir = new THREE.Vector3();
+const _localHit = new THREE.Vector3();
+const _boxSize = new THREE.Vector3();
+const THERMAL_LIVE_MAT = new THREE.MeshBasicMaterial({ color: "#ff9b24", fog: false });
+const THERMAL_DEAD_MAT = new THREE.MeshBasicMaterial({ color: "#6e4726", fog: false });
 
 export class Animal {
   id = nextId++;
@@ -495,11 +503,19 @@ export class Animal {
   bledOut = false;
   awarded = false;
   hearAt: number | null = null;
+  hearFrom: THREE.Vector3 = EYE.clone();
+  hearRadius = 330;
   lastHit: { zone: Zone; dist: number } | null = null;
   center = new THREE.Vector3();
   boundR: number;
 
   private parts: ReturnType<typeof buildModel>;
+  private extRig: ExternalAnimalRig | null = null;
+  private origMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  private thermalOn = false;
+  private lastBloodX = 0;
+  private lastBloodZ = 0;
+  private hasBloodOrigin = false;
   private rng: () => number;
   private phase = 0;
   private neckA: number;
@@ -513,6 +529,7 @@ export class Animal {
   private fleeYaw = 0;
   private walkMul = 1;
   private avoidT = 0;
+  private senseT = 0;
   private side: number;
   private legFold = [0, 0, 0, 0];
 
@@ -538,7 +555,72 @@ export class Animal {
     this.shadow.scale.set(spec.bodyR * 2.6 * this.scale, 1, spec.bodyLen * 0.75 * this.scale);
     this.shadow.renderOrder = 1;
     this.legFold = [rng() * 0.8 - 0.4, rng() * 0.8 - 0.4, rng() * 0.8 - 0.4, rng() * 0.8 - 0.4];
+    this.tryAttachExternalModel();
     this.update(0);
+  }
+
+  /** Pasang model 3D eksternal (FBX/GLB) jika tersedia; mesh 3D langsung dipakai sebagai hitbox presisi. */
+  tryAttachExternalModel() {
+    if (this.extRig) return;
+    const rig = createExternalAnimalRig(this.spec.id);
+    if (!rig) return;
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.visible = false;
+    });
+    this.extRig = rig;
+    this.root.add(rig.group);
+    rig.localBox.getSize(_boxSize);
+    this.boundR = Math.max(this.boundR, _boxSize.length() * 0.55 * this.scale + 0.35);
+    if (this.thermalOn) this.setThermal(true);
+    this.finish();
+  }
+
+  /** Ubah material hewan menjadi siluet panas terang saat Teropong Thermal aktif. */
+  setThermal(on: boolean) {
+    this.thermalOn = on;
+    const targetMat = this.dead ? THERMAL_DEAD_MAT : THERMAL_LIVE_MAT;
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible) return;
+      if (on) {
+        if (!this.origMats.has(m)) this.origMats.set(m, m.material);
+        m.material = targetMat;
+      } else {
+        const orig = this.origMats.get(m);
+        if (orig) m.material = orig;
+      }
+    });
+    if (!on) this.origMats.clear();
+  }
+
+  /** Dipanggil oleh Animal Call [H]: berhenti, menoleh ke pemburu, dan waspada sejenak. */
+  respondToCall(from: THREE.Vector3): boolean {
+    if (this.dead || this.state === "flee") return false;
+    this.state = "alert";
+    this.stateT = 0;
+    this.stateDur = 3.8 + this.rng() * 1.8;
+    this.fleeAfter = false;
+    this.yaw = Math.atan2(from.x - this.x, from.z - this.z);
+    return true;
+  }
+
+  /** Cek apakah perlu meneteskan jejak darah baru di tanah. */
+  pollBloodDrop(): { x: number; z: number } | null {
+    if (this.dead || this.bleed <= 0) return null;
+    if (!this.hasBloodOrigin) {
+      this.hasBloodOrigin = true;
+      this.lastBloodX = this.x;
+      this.lastBloodZ = this.z;
+      return { x: this.x, z: this.z };
+    }
+    const d2 = (this.x - this.lastBloodX) ** 2 + (this.z - this.lastBloodZ) ** 2;
+    if (d2 >= 2.5 * 2.5) {
+      this.lastBloodX = this.x;
+      this.lastBloodZ = this.z;
+      return { x: this.x, z: this.z };
+    }
+    return null;
   }
 
   get name() {
@@ -565,11 +647,11 @@ export class Animal {
     this.stateDur = 30;
     for (let i = 0; i < 8; i++) {
       const a = this.rng() * Math.PI * 2;
-      const r = 6 + this.rng() * 24;
+      const r = 8 + this.rng() * 32;
       const tx = this.home.x + Math.sin(a) * r;
       const tz = this.home.z + Math.cos(a) * r;
       const tr = Math.hypot(tx, tz);
-      if (heightAt(tx, tz) > WATER_LEVEL + 0.9 && tr > 58 && tr < 350) {
+      if (heightAt(tx, tz) > WATER_LEVEL + 0.9 && tr < WORLD_RADIUS - 35) {
         this.target = { x: tx, z: tz };
         return;
       }
@@ -587,38 +669,99 @@ export class Animal {
     this.walkMul = mul;
   }
 
-  private startFlee(dur?: number) {
+  private startFlee(dur?: number, from: THREE.Vector3 = this.hearFrom) {
     this.state = "flee";
     this.stateT = 0;
     this.stateDur = dur ?? 7 + this.rng() * 5;
-    this.fleeYaw = Math.atan2(this.x - EYE.x, this.z - EYE.z) + (this.rng() - 0.5) * 1.3;
+    this.fleeYaw = Math.atan2(this.x - from.x, this.z - from.z) + (this.rng() - 0.5) * 1.25;
   }
 
   /** Bunyi letusan sampai ke telinga hewan ini. */
-  private hear() {
+  private hear(hearRadius = 330) {
     if (this.dead) return;
+    const d = Math.hypot(this.x - this.hearFrom.x, this.z - this.hearFrom.z);
+    if (d > hearRadius * 1.35) return;
     if (this.state === "flee") {
-      this.stateDur += 2;
+      if (d < hearRadius) this.stateDur += 2;
       return;
     }
-    const d = Math.hypot(this.x - EYE.x, this.z - EYE.z);
-    const willFlee = d < 330 || this.rng() < 0.4;
+    const willFlee = d < hearRadius || (hearRadius >= 300 && this.rng() < 0.4);
     this.state = "alert";
     this.stateT = 0;
     this.stateDur = willFlee ? 0.25 + this.rng() * 0.5 : 3 + this.rng() * 3;
     this.fleeAfter = willFlee;
   }
 
+  /** Periksa sensor secara periodik agar ringan untuk CPU. */
+  tickSense(dt: number, playerPos: THREE.Vector3, noise: number, posture: Posture, inCover: boolean, wind: THREE.Vector3) {
+    this.senseT -= dt;
+    if (this.senseT > 0) return;
+    this.senseT = 0.25 + this.rng() * 0.2;
+    this.sensePlayer(playerPos, noise, posture, inCover, wind);
+  }
+
+  /** Deteksi pemburu yang berjalan mendekat: suara langkah, jarak pandang, dan arah angin/bau. */
+  sensePlayer(playerPos: THREE.Vector3, noise: number, posture: Posture, inCover: boolean, wind: THREE.Vector3) {
+    if (this.dead || this.state === "flee") return;
+    const dx = this.x - playerPos.x;
+    const dz = this.z - playerPos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 140) return;
+
+    // 1. Jarak pandang / kedekatan
+    let sightR = posture === "prone" ? 13 : posture === "crouch" ? 23 : 36;
+    if (inCover) sightR *= 0.55;
+    if (d < sightR * 0.52) {
+      this.hearFrom.copy(playerPos);
+      this.startFlee(8 + this.rng() * 4, playerPos);
+      return;
+    }
+
+    // 2. Kebisingan langkah
+    let spooked = false;
+    let alerted = d < sightR;
+    if (noise > 0.12) {
+      const hearR = 14 + noise * 76;
+      if (d < hearR * 0.52) spooked = true;
+      else if (d < hearR) alerted = true;
+    }
+
+    // 3. Arah angin & bau pemburu (upwind -> hewan mencium bau)
+    const ws = Math.hypot(wind.x, wind.z);
+    if (!spooked && ws > 0.7 && d > 1) {
+      const dot = (wind.x * dx + wind.z * dz) / (ws * d);
+      const scentR = 52 + ws * 13;
+      if (dot > 0.68 && d < scentR) {
+        alerted = true;
+        if (d < scentR * 0.55) spooked = true;
+      }
+    }
+
+    if (spooked) {
+      this.hearFrom.copy(playerPos);
+      this.startFlee(8 + this.rng() * 4, playerPos);
+    } else if (alerted && this.state !== "alert") {
+      this.hearFrom.copy(playerPos);
+      this.state = "alert";
+      this.stateT = 0;
+      this.stateDur = 1.4 + this.rng() * 1.8;
+      this.fleeAfter = noise > 0.65 || d < sightR * 0.75;
+    }
+  }
+
   /** Peluru mendesing dekat sekali → langsung kabur. */
-  scare() {
-    if (!this.dead && this.state !== "flee") this.startFlee();
+  scare(from?: THREE.Vector3) {
+    if (!this.dead && this.state !== "flee") {
+      if (from) this.hearFrom.copy(from);
+      this.startFlee(undefined, from ?? this.hearFrom);
+    }
   }
 
   /** Terapkan luka. true bila langsung tumbang. */
-  damage(zone: Zone, dist: number): boolean {
+  damage(zone: Zone, dist: number, dmgMult = 1): boolean {
     const info = ZONE_INFO[zone];
-    this.hp -= info.dmg;
-    this.bleed += info.bleed;
+    this.hp -= info.dmg * dmgMult;
+    this.bleed += info.bleed * dmgMult;
     if (zone === "leg") this.lame = true;
     this.lastHit = { zone, dist };
     if (this.hp <= 0) {
@@ -633,6 +776,7 @@ export class Animal {
     this.dead = true;
     this.deadT = 0;
     this.rollDir = this.rng() < 0.5 ? -1 : 1;
+    if (this.thermalOn) this.setThermal(true);
   }
 
   /* ── simulasi per frame ── */
@@ -662,6 +806,7 @@ export class Animal {
       for (let i = 0; i < 4; i++) P.legs[i].rotation.x = damp(P.legs[i].rotation.x, this.legFold[i], 5, dt);
       P.body.position.y = P.bodyY;
       P.body.rotation.x = 0;
+      this.extRig?.update(dt, "dead");
       this.finish();
       return;
     }
@@ -676,7 +821,7 @@ export class Animal {
     }
     if (this.hearAt !== null && time >= this.hearAt) {
       this.hearAt = null;
-      this.hear();
+      this.hear(this.hearRadius);
     }
 
     this.stateT += dt;
@@ -728,7 +873,7 @@ export class Animal {
           return;
         }
         if (this.stateT > this.stateDur) {
-          const spot = findSpot(this.rng, 110, 330, true, Math.atan2(this.x, this.z));
+          const spot = findSpot(this.rng, 110, 420, false, Math.atan2(this.x, this.z));
           if (spot) this.walkTo(spot.x, spot.z, 1.5);
           else this.startGraze();
         }
@@ -796,6 +941,11 @@ export class Animal {
     P.tail.rotation.y = Math.sin(time * 6 + this.id) * 0.25;
     P.ears[0].rotation.x = Math.sin(time * 1.7 + this.id * 2) > 0.92 ? -0.5 : 0;
 
+    if (this.extRig) {
+      const animState = gallop ? "run" : moving ? "walk" : "idle";
+      this.extRig.update(dt, animState);
+    }
+
     this.finish();
   }
 
@@ -806,15 +956,44 @@ export class Animal {
       if (z.b) z.wb.setFromMatrixPosition(z.b.matrixWorld);
       else z.wb.copy(z.wa);
     }
-    const bz = this.parts.zones[this.parts.zones.length - 1];
-    this.center.copy(bz.wa).add(bz.wb).multiplyScalar(0.5);
+    if (this.extRig) {
+      this.extRig.localBox.getCenter(this.center);
+      this.root.localToWorld(this.center);
+    } else {
+      const bz = this.parts.zones[this.parts.zones.length - 1];
+      this.center.copy(bz.wa).add(bz.wb).multiplyScalar(0.5);
+    }
     this.shadow.position.set(this.x, this.y + 0.06, this.z);
     this.shadow.rotation.y = this.yaw;
     this.shadow.visible = !(this.dead && this.deadT > 28);
   }
 
-  /** Uji ruas peluru terhadap seluruh zona tubuh. */
+  /** Uji ruas peluru terhadap seluruh zona tubuh (pakai raycast mesh 3D langsung bila extRig aktif). */
   testZones(p0: THREE.Vector3, p1: THREE.Vector3): { zone: Zone; point: THREE.Vector3 } | null {
+    if (this.extRig) {
+      _rayDir.subVectors(p1, p0);
+      const len = _rayDir.length();
+      if (len < 1e-6) return null;
+      _rayDir.divideScalar(len);
+      _ray.set(p0, _rayDir);
+      _ray.near = 0;
+      _ray.far = len;
+      const hits = _ray.intersectObject(this.extRig.group, true);
+      if (hits.length === 0) return null;
+      const point = hits[0].point.clone();
+      _localHit.copy(point);
+      this.root.worldToLocal(_localHit);
+      const box = this.extRig.localBox;
+      const yR = (_localHit.y - box.min.y) / (box.max.y - box.min.y || 1);
+      const zR = (_localHit.z - box.min.z) / (box.max.z - box.min.z || 1);
+      let zone: Zone = "body";
+      if (yR < 0.34) zone = "leg";
+      else if (zR > 0.72 && yR > 0.54) zone = "head";
+      else if (zR > 0.58 && yR > 0.46) zone = "neck";
+      else if (zR >= 0.4 && zR <= 0.68 && yR >= 0.36 && yR <= 0.68) zone = "vital";
+      return { zone, point };
+    }
+
     const zones = this.parts.zones;
     let touched = false;
     for (const z of zones) {
@@ -846,6 +1025,11 @@ export class Animal {
   }
 
   dispose() {
+    if (this.extRig) {
+      this.root.remove(this.extRig.group);
+      this.extRig.dispose();
+      this.extRig = null;
+    }
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry.dispose();
@@ -857,6 +1041,7 @@ export class Animal {
 
 export class AnimalManager {
   animals: Animal[] = [];
+  frozen = false;
   onBleedOut: ((a: Animal) => void) | null = null;
   /** jarak lewat terdekat peluru terakhir (untuk umpan balik "meleset") */
   nearMiss = { d: Infinity, name: "" };
@@ -865,6 +1050,11 @@ export class AnimalManager {
   private rng = mulberry32(Math.floor(Math.random() * 1e9));
   private respawns: { id: string; at: number }[] = [];
   private time = 0;
+  private thermalOn = false;
+  private bloodMesh: THREE.InstancedMesh;
+  private bloodCount = 0;
+  private bloodCursor = 0;
+  private bloodMat4 = new THREE.Matrix4();
   private shadowGeo = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2);
   private shadowMat = new THREE.MeshBasicMaterial({
     color: "#0d1408",
@@ -878,40 +1068,172 @@ export class AnimalManager {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+    const bloodGeo = new THREE.CircleGeometry(0.32, 8).rotateX(-Math.PI / 2);
+    const bloodMat = new THREE.MeshBasicMaterial({
+      color: "#6b0a0a",
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    this.bloodMesh = new THREE.InstancedMesh(bloodGeo, bloodMat, 180);
+    this.bloodMesh.count = 0;
+    this.bloodMesh.frustumCulled = false;
+    this.bloodMesh.renderOrder = 2;
+    this.scene.add(this.bloodMesh);
     this.populate();
+    void preloadAnimalModels(() => {
+      for (const a of this.animals) a.tryAttachExternalModel();
+    });
+  }
+
+  private addBloodDrop(x: number, z: number) {
+    const y = heightAt(x, z) + 0.08;
+    const s = 0.75 + this.rng() * 0.65;
+    this.bloodMat4.makeScale(s, 1, s);
+    this.bloodMat4.setPosition(x, y, z);
+    this.bloodMesh.setMatrixAt(this.bloodCursor, this.bloodMat4);
+    this.bloodCursor = (this.bloodCursor + 1) % 180;
+    this.bloodCount = Math.min(180, this.bloodCount + 1);
+    this.bloodMesh.count = this.bloodCount;
+    this.bloodMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  clearBlood() {
+    this.bloodCount = 0;
+    this.bloodCursor = 0;
+    this.bloodMesh.count = 0;
+  }
+
+  setThermal(on: boolean) {
+    if (this.thermalOn === on) return;
+    this.thermalOn = on;
+    for (const a of this.animals) a.setThermal(on);
+  }
+
+  /** Panggil satwa dalam radius 190 m agar berhenti & menoleh (Animal Call [H]). */
+  callAnimals(from: THREE.Vector3, radius = 190): number {
+    let n = 0;
+    for (const a of this.animals) {
+      if (a.dead || a.removed) continue;
+      if (Math.hypot(a.x - from.x, a.z - from.z) <= radius) {
+        if (a.respondToCall(from)) n++;
+      }
+    }
+    return n;
+  }
+
+  /** Spawn satu hewan secara manual di koordinat tertentu (untuk Panel Admin / Percobaan). */
+  spawnSpeciesAt(id: string, x: number, z: number, yaw?: number): Animal | null {
+    if (!SPECIES[id]) return null;
+    const a = this.add(id, x, z);
+    if (yaw !== undefined) a.yaw = yaw;
+    a.update(0, this.time);
+    return a;
   }
 
   private add(id: string, x: number, z: number) {
     const a = new Animal(SPECIES[id], x, z, this.rng, this.shadowGeo, this.shadowMat);
+    if (this.thermalOn) a.setThermal(true);
     this.scene.add(a.root, a.shadow);
     this.animals.push(a);
     return a;
   }
 
   private populate() {
-    const groups: string[][] = [
-      ["rusa_jantan", "rusa_betina", "rusa_betina"],
-      ["rusa_jantan", "rusa_betina", "rusa_betina"],
-      ["rusa_jantan"],
-      ["babi", "babi", "babi"],
-      ["serigala", "serigala"],
-      ["beruang"],
+    const groups: { ids: string[]; rMin: number; rMax: number; los: boolean }[] = [
+      // kawanan awal dekat bukit pengintai agar langsung terlihat
+      { ids: ["rusa_jantan", "rusa_betina", "rusa_betina"], rMin: 85, rMax: 240, los: true },
+      { ids: ["rusa_jantan", "rusa_betina", "rusa_betina"], rMin: 120, rMax: 290, los: true },
+      { ids: ["babi", "babi", "babi"], rMin: 95, rMax: 250, los: true },
+      { ids: ["serigala", "serigala"], rMin: 150, rMax: 310, los: true },
+      { ids: ["beruang"], rMin: 170, rMax: 300, los: true },
+      // kawanan tambahan tersebar di seluruh peta luas
+      { ids: ["rusa_jantan", "rusa_betina", "rusa_betina"], rMin: 260, rMax: 520, los: false },
+      { ids: ["rusa_jantan", "rusa_betina", "rusa_betina"], rMin: 320, rMax: 610, los: false },
+      { ids: ["rusa_jantan", "rusa_jantan"], rMin: 240, rMax: 480, los: false },
+      { ids: ["babi", "babi", "babi"], rMin: 270, rMax: 540, los: false },
+      { ids: ["serigala", "serigala", "serigala"], rMin: 300, rMax: 580, los: false },
+      { ids: ["beruang", "beruang"], rMin: 340, rMax: 600, los: false },
     ];
     groups.forEach((g, gi) => {
-      const spot = findSpot(this.rng, gi === 2 ? 220 : 85, gi === 5 ? 260 : 310, true) ?? { x: 120 + gi * 20, z: 60 };
-      g.forEach((id, i) => {
-        const a = (i / g.length) * Math.PI * 2 + this.rng();
-        const r = i === 0 ? 0 : 4 + this.rng() * 7;
+      const spot = findSpot(this.rng, g.rMin, g.rMax, g.los) ?? { x: 120 + gi * 28, z: 60 };
+      g.ids.forEach((id, i) => {
+        const a = (i / g.ids.length) * Math.PI * 2 + this.rng();
+        const r = i === 0 ? 0 : 4 + this.rng() * 8;
         this.add(id, spot.x + Math.sin(a) * r, spot.z + Math.cos(a) * r);
       });
     });
   }
 
-  reset() {
+  clear() {
     for (const a of this.animals) this.remove(a);
     this.animals = [];
     this.respawns = [];
+    this.clearBlood();
+  }
+
+  reset() {
+    this.clear();
     this.populate();
+  }
+
+  /** Populasi hewan untuk Mode Misi: kawanan target utama di depan + satwa liar ambient di seluruh peta. */
+  populateForMission(m: MissionSpec) {
+    this.clear();
+    const cx = m.spawn.x;
+    const cz = m.spawn.z;
+    const forwardAng = Math.atan2(-Math.sin(m.spawn.yaw), -Math.cos(m.spawn.yaw));
+
+    // 1. Kawanan utama misi di sektor depan pemain
+    m.groups.forEach((g, gi) => {
+      const ang = forwardAng + (gi - (m.groups.length - 1) / 2) * 0.45 + (this.rng() - 0.5) * 0.25;
+      const spot =
+        findSpot(this.rng, g.rMin, g.rMax, false, ang, cx, cz) ??
+        findSpot(this.rng, g.rMin, g.rMax, false, null, cx, cz) ??
+        { x: cx + Math.sin(ang) * ((g.rMin + g.rMax) * 0.5), z: cz + Math.cos(ang) * ((g.rMin + g.rMax) * 0.5) };
+      g.ids.forEach((id, i) => {
+        const a = (i / g.ids.length) * Math.PI * 2 + this.rng();
+        const r = i === 0 ? 0 : 4 + this.rng() * 8;
+        this.add(id, spot.x + Math.sin(a) * r, spot.z + Math.cos(a) * r);
+      });
+    });
+
+    // 2. Kawanan cadangan spesies target di sektor samping/jauh agar target tidak habis bila kabur
+    const targetSp = m.objective.speciesId;
+    if (targetSp && SPECIES[targetSp]) {
+      for (let k = 0; k < 2; k++) {
+        const spot = findSpot(this.rng, 210, 420, false, null, cx, cz) ?? findSpot(this.rng, 160, 460, false);
+        if (!spot) continue;
+        const count = targetSp === "beruang" ? 1 : 2;
+        for (let i = 0; i < count; i++) {
+          const a = this.rng() * Math.PI * 2;
+          const r = i === 0 ? 0 : 5 + this.rng() * 7;
+          this.add(targetSp, spot.x + Math.sin(a) * r, spot.z + Math.cos(a) * r);
+        }
+      }
+    }
+
+    // 3. Satwa liar ambient di seluruh peta agar bioma terasa ramai & hidup
+    const ambient: string[][] = [
+      ["rusa_jantan", "rusa_betina", "rusa_betina"],
+      ["rusa_jantan", "rusa_betina"],
+      ["babi", "babi", "babi"],
+      ["serigala", "serigala"],
+      ["beruang"],
+      ["rusa_betina", "rusa_betina"],
+    ];
+    for (const ids of ambient) {
+      const spot = findSpot(this.rng, 170, 560, false, null, cx, cz) ?? findSpot(this.rng, 140, 560, false);
+      if (!spot) continue;
+      ids.forEach((id, i) => {
+        const a = (i / ids.length) * Math.PI * 2 + this.rng();
+        const r = i === 0 ? 0 : 4 + this.rng() * 9;
+        this.add(id, spot.x + Math.sin(a) * r, spot.z + Math.cos(a) * r);
+      });
+    }
   }
 
   private remove(a: Animal) {
@@ -919,21 +1241,43 @@ export class AnimalManager {
     a.dispose();
   }
 
-  /** Semua hewan akan mendengar letusan setelah bunyi merambat sampai ke mereka. */
-  broadcastShot(time: number) {
+  /** Semua hewan dalam jangkauan akan mendengar letusan setelah bunyi merambat sampai ke mereka. */
+  broadcastShot(time: number, origin: THREE.Vector3 = EYE, hearRadius = 330) {
     for (const a of this.animals) {
       if (a.dead) continue;
-      const d = a.center.distanceTo(EYE);
+      const d = a.center.distanceTo(origin);
+      if (d > hearRadius * 1.35) continue;
       const at = time + d / SOUND_SPEED;
-      a.hearAt = a.hearAt === null ? at : Math.min(a.hearAt, at);
+      if (a.hearAt === null || at < a.hearAt) {
+        a.hearAt = at;
+        a.hearFrom.copy(origin);
+        a.hearRadius = hearRadius;
+      }
     }
   }
 
-  update(dt: number, time: number) {
+  update(
+    dt: number,
+    time: number,
+    playerPos: THREE.Vector3 = EYE,
+    playerNoise = 0,
+    playerPosture: Posture = "stand",
+    inCover = false,
+    wind?: THREE.Vector3,
+  ) {
     this.time = time;
     for (let i = this.animals.length - 1; i >= 0; i--) {
       const a = this.animals[i];
-      a.update(dt, time);
+      if (!this.frozen || a.dead) {
+        a.update(dt, time);
+      } else {
+        a.update(0, time);
+      }
+      if (!this.frozen && wind && !a.dead && !a.removed) {
+        a.tickSense(dt, playerPos, playerNoise, playerPosture, inCover, wind);
+      }
+      const drop = a.pollBloodDrop();
+      if (drop) this.addBloodDrop(drop.x, drop.z);
       if (a.dead && a.bledOut && !a.awarded) {
         a.awarded = true;
         this.onBleedOut?.(a);
@@ -941,20 +1285,22 @@ export class AnimalManager {
       if (a.removed) {
         this.remove(a);
         this.animals.splice(i, 1);
-        this.respawns.push({ id: a.spec.id, at: time + 6 + this.rng() * 12 });
+        this.respawns.push({ id: a.spec.id, at: time + 5 + this.rng() * 10 });
       }
     }
-    // jaga populasi: hewan baru masuk dari tepi peta lalu berjalan ke padang
+    // jaga populasi: hewan baru masuk di sekitar area pemain agar lembah selalu hidup
     for (let i = this.respawns.length - 1; i >= 0; i--) {
       const r = this.respawns[i];
       if (time < r.at) continue;
       this.respawns.splice(i, 1);
       const alive = this.animals.filter((a) => a.spec.id === r.id && !a.dead).length;
       if (alive >= POPULATION[r.id]) continue;
-      const home = findSpot(this.rng, 110, 310, true);
+      const home =
+        findSpot(this.rng, 130, 340, false, null, playerPos.x, playerPos.z) ??
+        findSpot(this.rng, 120, 420, false);
       if (!home) continue;
-      const ang = Math.atan2(home.x, home.z) + (this.rng() - 0.5) * 0.5;
-      const edge = findSpot(this.rng, WORLD_RADIUS - 30, WORLD_RADIUS - 5, false, ang) ?? home;
+      const ang = Math.atan2(home.x - playerPos.x, home.z - playerPos.z) + (this.rng() - 0.5) * 0.5;
+      const edge = findSpot(this.rng, 320, 460, false, ang, playerPos.x, playerPos.z) ?? home;
       const a = this.add(r.id, edge.x, edge.z);
       a.yaw = Math.atan2(home.x - edge.x, home.z - edge.z);
       a.walkTo(home.x, home.z, 1.7);

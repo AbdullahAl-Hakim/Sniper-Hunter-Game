@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { MUZZLE_FWD } from "./ballistics";
+import { buildWorkbenchRifle } from "./workbenchRifle";
 
 /* ───────────────────────── partikel ───────────────────────── */
 
@@ -325,61 +325,33 @@ export function makeBullet() {
 
 /* ───────────────────────── senapan ───────────────────────── */
 
-/** Senapan bolt-action. Sumbu laras = -Z lokal, titik asal = sumbu laras di bawah mata. */
-export function makeRifle() {
+export interface RifleVisual {
+  rifleId?: "243" | "308" | "338";
+  muzzle?: "none" | "suppressor" | "brake";
+  optic?: "std" | "long" | "thermal";
+  underbarrel?: "none" | "bipod";
+  magazine?: "std" | "ext";
+}
+
+/** Senapan bolt-action berdetail tinggi (berbagi rig dengan Bengkel 3D). Sumbu laras = -Z lokal. */
+export function makeRifle(vis: RifleVisual = {}) {
+  const rig = buildWorkbenchRifle({
+    rifle: vis.rifleId ?? "308",
+    muzzle: vis.muzzle ?? "none",
+    optic: vis.optic ?? "std",
+    underbarrel: vis.underbarrel ?? "none",
+    magazine: vis.magazine ?? "std",
+  });
   const g = new THREE.Group();
-  // metalness rendah: tanpa environment map, logam penuh akan tampak hitam pekat
-  const steel = new THREE.MeshStandardMaterial({ color: "#2b2f33", metalness: 0.15, roughness: 0.78 });
-  const wood = new THREE.MeshStandardMaterial({ color: "#6b4226", roughness: 0.92 });
-  const glass = new THREE.MeshStandardMaterial({ color: "#2c4a66", metalness: 0.2, roughness: 0.3 });
-  const zc = (r0: number, r1: number, len: number, mat: THREE.Material, z: number, y = 0) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 12).rotateX(-Math.PI / 2), mat);
-    m.position.set(0, y, z);
-    g.add(m);
-    return m;
-  };
-  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-  // laras: dari z=-0.16 sampai moncong
-  const barrelLen = MUZZLE_FWD - 0.16;
-  zc(0.0125, 0.0095, barrelLen, steel, -0.16 - barrelLen / 2);
-  zc(0.016, 0.016, 0.07, steel, -MUZZLE_FWD + 0.035); // rem moncong
-  box(0.042, 0.05, 0.3, steel, 0, -0.004, -0.02); // receiver
-  box(0.046, 0.042, 0.42, wood, 0, -0.03, -0.36); // popor depan
-  const stock = box(0.044, 0.1, 0.36, wood, 0, -0.05, 0.3);
-  stock.rotation.x = -0.1;
-  box(0.036, 0.09, 0.05, wood, 0, -0.075, 0.1).rotation.x = 0.35; // pegangan
-  box(0.03, 0.05, 0.07, steel, 0, -0.055, -0.06); // magasin
-  // teropong
-  zc(0.017, 0.017, 0.3, steel, -0.06, SCOPE_Y);
-  zc(0.019, 0.027, 0.07, steel, -0.235, SCOPE_Y);
-  zc(0.022, 0.019, 0.06, steel, 0.1, SCOPE_Y);
-  zc(0.0255, 0.0255, 0.004, glass, -0.272, SCOPE_Y);
-  box(0.012, 0.03, 0.02, steel, 0, SCOPE_Y - 0.025, -0.12);
-  box(0.012, 0.03, 0.02, steel, 0, SCOPE_Y - 0.025, 0.02);
-  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.022, 10), steel);
-  turret.position.set(0, SCOPE_Y + 0.024, -0.05);
-  g.add(turret);
-  // tuas bolt
-  const bolt = box(0.012, 0.012, 0.05, steel, 0.035, 0.0, 0.05);
-  bolt.rotation.z = -0.5;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), steel);
-  knob.position.set(0.055, -0.012, 0.05);
-  g.add(knob);
-  // bipod
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 6), steel);
-    leg.position.set(side * 0.06, -0.14, -0.52);
-    leg.rotation.z = side * 0.38;
-    g.add(leg);
-  }
+  rig.root.position.set(0, -0.02, 0);
+  rig.root.rotation.y = Math.PI / 2;
+  rig.root.scale.setScalar(0.52);
+  g.add(rig.root);
+  g.userData.boltGroup = rig.boltGroup;
+  g.userData.boltBaseX = rig.boltBaseX;
+  g.userData.disposeRig = rig.dispose;
   return g;
 }
-const SCOPE_Y = 0.05;
 
 /* ───────────────────────── kilatan moncong ───────────────────────── */
 

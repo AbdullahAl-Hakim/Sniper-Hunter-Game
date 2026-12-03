@@ -17,11 +17,17 @@ export const SOUND_SPEED = 343;
 export const ZERO_DISTANCES = [100, 150, 200, 300, 400];
 
 /** Satu langkah integrasi (semi-implicit Euler). Mengubah pos & vel di tempat. */
-export function stepBullet(pos: THREE.Vector3, vel: THREE.Vector3, wind: THREE.Vector3, dt: number) {
+export function stepBullet(
+  pos: THREE.Vector3,
+  vel: THREE.Vector3,
+  wind: THREE.Vector3,
+  dt: number,
+  dragK: number = DRAG_K,
+) {
   const rx = vel.x - wind.x;
   const ry = vel.y - wind.y;
   const rz = vel.z - wind.z;
-  const k = DRAG_K * Math.sqrt(rx * rx + ry * ry + rz * rz);
+  const k = dragK * Math.sqrt(rx * rx + ry * ry + rz * rz);
   vel.x -= k * rx * dt;
   vel.y -= (k * ry + GRAVITY) * dt;
   vel.z -= k * rz * dt;
@@ -31,20 +37,20 @@ export function stepBullet(pos: THREE.Vector3, vel: THREE.Vector3, wind: THREE.V
 }
 
 /** Sudut dongak laras supaya lintasan memotong garis bidik tepat di `dist`. */
-export function zeroAngle(dist: number): number {
+export function zeroAngle(dist: number, muzzleV: number = MUZZLE_V, dragK: number = DRAG_K): number {
   let th = 0;
   const dt = 0.0005;
   for (let it = 0; it < 6; it++) {
     let x = MUZZLE_FWD;
     let y = -SIGHT_H;
-    let vx = MUZZLE_V * Math.cos(th);
-    let vy = MUZZLE_V * Math.sin(th);
+    let vx = muzzleV * Math.cos(th);
+    let vy = muzzleV * Math.sin(th);
     let px = x;
     let py = y;
     while (x < dist) {
       px = x;
       py = y;
-      const k = DRAG_K * Math.hypot(vx, vy);
+      const k = dragK * Math.hypot(vx, vy);
       vx -= k * vx * dt;
       vy -= (k * vy + GRAVITY) * dt;
       x += vx * dt;
@@ -56,7 +62,11 @@ export function zeroAngle(dist: number): number {
   return th;
 }
 
-export const ZERO_ANGLES = ZERO_DISTANCES.map(zeroAngle);
+export function computeZeroAngles(muzzleV: number = MUZZLE_V, dragK: number = DRAG_K): number[] {
+  return ZERO_DISTANCES.map((d) => zeroAngle(d, muzzleV, dragK));
+}
+
+export const ZERO_ANGLES = computeZeroAngles(MUZZLE_V, DRAG_K);
 
 const _p = new THREE.Vector3();
 const _pp = new THREE.Vector3();
@@ -83,8 +93,10 @@ export function solve(
   wind: THREE.Vector3,
   zeroAng: number,
   range: number,
+  muzzleV: number = MUZZLE_V,
+  dragK: number = DRAG_K,
 ): Solution {
-  _v.copy(aim).multiplyScalar(Math.cos(zeroAng)).addScaledVector(up, Math.sin(zeroAng)).multiplyScalar(MUZZLE_V);
+  _v.copy(aim).multiplyScalar(Math.cos(zeroAng)).addScaledVector(up, Math.sin(zeroAng)).multiplyScalar(muzzleV);
   _p.copy(eye).addScaledVector(up, -SIGHT_H).addScaledVector(aim, MUZZLE_FWD);
   _pp.copy(_p);
   let t = 0;
@@ -94,7 +106,7 @@ export function solve(
   while (along < range && t < 3) {
     _pp.copy(_p);
     prevAlong = along;
-    stepBullet(_p, _v, wind, dt);
+    stepBullet(_p, _v, wind, dt, dragK);
     t += dt;
     along = (_p.x - eye.x) * aim.x + (_p.y - eye.y) * aim.y + (_p.z - eye.z) * aim.z;
   }

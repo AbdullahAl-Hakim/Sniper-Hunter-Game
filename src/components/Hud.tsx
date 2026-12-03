@@ -154,10 +154,35 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
 
   return (
     <div className="pointer-events-none absolute inset-0 font-hud">
+      {/* ─────────── penanda target (Spotting [T]) ─────────── */}
+      {hud.spotted.map((m) => (
+        <div
+          key={m.id}
+          style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }}
+          className="absolute -translate-x-1/2 -translate-y-full pb-2"
+        >
+          <div className="flex flex-col items-center">
+            <div className="border border-blaze/80 bg-ink/80 px-2 py-0.5 font-data text-[11px] font-semibold tracking-wider whitespace-nowrap text-bone backdrop-blur-xs">
+              <span className={`mr-1 ${m.wounded ? "text-red-400" : "text-blaze"}`}>{m.wounded ? "🩸" : "◇"}</span>
+              {m.name} <span className="text-reed">·</span> <span className="text-brass">{m.dist}m</span>
+            </div>
+            <div className="h-2.5 w-px bg-blaze/85" />
+            <div className="h-1.5 w-1.5 rotate-45 border border-blaze bg-blaze/40" />
+          </div>
+        </div>
+      ))}
+
       {/* ─────────── skor ─────────── */}
       <div className="absolute left-4 top-4 flex items-start gap-3 sm:left-6 sm:top-5">
         <div>
-          <div className="text-[11px] font-semibold tracking-[0.28em] text-bone/70 hud-shadow">SKOR</div>
+          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.28em] text-bone/70 hud-shadow">
+            <span>SKOR</span>
+            {hud.mapLabel && (
+              <span className="border border-bone/25 bg-ink/55 px-1.5 py-px text-[10px] tracking-[0.2em] text-brass uppercase">
+                {hud.mapLabel}
+              </span>
+            )}
+          </div>
           <div className={`tnum font-display leading-none font-black text-bone hud-shadow ${touch ? "text-4xl" : "text-5xl sm:text-6xl"}`}>
             {fmt(hud.score)}
           </div>
@@ -171,6 +196,84 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
               TEMBAKAN <b className="font-semibold text-bone">{hud.shots}</b>
             </span>
           </div>
+
+          {!hud.scoped && hud.gameMode === "mission" && hud.mission && (
+            <div className="plate mt-2.5 w-64 max-w-[66vw] border-l-2 !border-l-blaze px-3 py-2">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tracking-[0.24em] text-reed">
+                <span>MISI AKTIF</span>
+                <span className="font-data text-brass">+${fmt(hud.mission.reward)}</span>
+              </div>
+              <div className="mt-0.5 truncate font-display text-lg leading-tight font-bold tracking-wide text-bone">
+                {hud.mission.title}
+              </div>
+              <div className="truncate text-[11px] text-reed">{hud.mission.locationLabel}</div>
+              <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs">
+                <span className={hud.mission.done ? "font-semibold text-blaze" : "text-bone/90"}>
+                  {hud.mission.done ? "✓ MISI SELESAI" : hud.mission.objectiveText}
+                </span>
+                <span className="tnum shrink-0 font-data text-xs font-semibold text-bone">
+                  {hud.mission.progress}/{hud.mission.target}
+                </span>
+              </div>
+              {hud.mission.secondaryText && !hud.mission.done && (
+                <div className={`mt-0.5 text-[11px] ${hud.mission.secondaryMet ? "text-emerald-400" : "text-reed"}`}>
+                  {hud.mission.secondaryMet ? "✓" : "○"} {hud.mission.secondaryText}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!hud.scoped && hud.gameMode === "sandbox" && (
+            <div className="plate mt-2.5 w-60 max-w-[62vw] border-l-2 !border-l-emerald-400 px-3 py-2">
+              <div className="text-[10px] font-semibold tracking-[0.26em] text-emerald-400">MODE SANDBOX</div>
+              <div className="mt-0.5 text-xs text-bone/90">Spawn hewan &amp; uji model 3D</div>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-reed">
+                <span>Amunisi ∞</span>
+                {!touch && (
+                  <span className="flex items-center gap-1">
+                    <Kbd>F2</Kbd> panel spawn
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!hud.scoped && hud.gameMode === "practice" && (
+            <div className="plate mt-2.5 w-60 max-w-[62vw] px-3 py-2">
+              <div className="text-[10px] font-semibold tracking-[0.26em] text-blaze">MODE LATIHAN</div>
+              <div className="mt-0.5 text-xs text-bone/90">Sasaran 100–400 m · Gerak 150 m</div>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-reed">
+                <span>Angin: {hud.windLocked ? "Mati (0)" : "Aktif"}</span>
+                {!touch && (
+                  <span className="flex items-center gap-1">
+                    <Kbd>G</Kbd> ubah
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!hud.scoped && hud.gameMode === "hunt" && hud.contracts.length > 0 && (
+            <div className="plate mt-2.5 w-60 max-w-[62vw] px-2.5 py-2">
+              <div className="text-[10px] font-semibold tracking-[0.26em] text-reed">KONTRAK SESI</div>
+              <ul className="mt-1 space-y-1">
+                {hud.contracts.map((c) => (
+                  <li key={c.id} className="flex items-baseline justify-between gap-2 text-xs leading-tight">
+                    <span className={`min-w-0 truncate ${c.done ? "text-reed line-through" : "text-bone/90"}`}>
+                      {c.done && <span className="mr-1 font-bold text-blaze">✓</span>}
+                      {c.title}
+                    </span>
+                    <span className="tnum shrink-0 font-data text-[11px] whitespace-nowrap">
+                      <span className={c.done ? "text-blaze" : "text-bone/85"}>
+                        {c.done ? "✓" : `${c.progress}/${c.target}`}
+                      </span>
+                      <span className="ml-1.5 text-brass">+${fmt(c.reward)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         {(touch || hud.freeLook) && (
           <button
@@ -224,7 +327,20 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
           } portrait:left-4 portrait:top-[calc(50%+47vmin+6px)] portrait:grid portrait:w-[calc(100vw-2rem-140px)] portrait:max-w-[340px] portrait:grid-cols-2 portrait:gap-x-4`}
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold tracking-[0.28em] text-reed">JARAK</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-semibold tracking-[0.28em] text-reed">JARAK</div>
+              {hud.hasThermal && (
+                <span
+                  className={`border px-1.5 py-px font-data text-[10px] font-semibold tracking-[0.16em] uppercase ${
+                    hud.thermalOn
+                      ? "border-sky-400 bg-sky-500/25 text-sky-200"
+                      : "border-bone/25 bg-ink/60 text-reed"
+                  }`}
+                >
+                  {hud.thermalOn ? "THERMAL ON" : "THERMAL [N]"}
+                </span>
+              )}
+            </div>
             <div className="tnum font-data text-4xl font-semibold leading-none text-bone portrait:text-3xl">
               {hud.range ? Math.round(hud.range) : "———"}
               <span className="ml-1 text-base font-normal text-reed">m</span>
@@ -278,14 +394,61 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
         </div>
       )}
 
-      {/* ─────────── amunisi ─────────── */}
-      <div className={`absolute bottom-4 left-4 origin-bottom-left sm:bottom-6 sm:left-6 ${compact}`}>
+      {/* ─────────── postur, stealth & amunisi ─────────── */}
+      <div className={`absolute bottom-4 left-4 flex origin-bottom-left flex-col gap-2 sm:bottom-6 sm:left-6 ${compact}`}>
+        <div className="plate px-3.5 py-2">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold tracking-[0.22em] text-bone">
+                {hud.sprinting ? "LARI" : hud.posture === "prone" ? "TIARAP" : hud.posture === "crouch" ? "JONGKOK" : "BERDIRI"}
+              </span>
+              {hud.inCover && (
+                <span className="rounded-[2px] bg-bone/15 px-1.5 py-px text-[10px] font-semibold tracking-[0.18em] text-bone/90">
+                  TERSEMBUNYI
+                </span>
+              )}
+            </div>
+            <div className="flex items-end gap-1" title="Tingkat kebisingan langkah" aria-label={`Kebisingan ${Math.round(hud.noise * 100)}%`}>
+              {[0.12, 0.35, 0.62, 0.85].map((thr, idx) => {
+                const on = hud.noise >= thr;
+                return (
+                  <span
+                    key={thr}
+                    className={`w-[4px] rounded-[1px] transition-colors ${
+                      on ? (idx >= 3 ? "bg-blaze" : idx >= 2 ? "bg-brass" : "bg-bone") : "bg-bone/20"
+                    }`}
+                    style={{ height: `${6 + idx * 3}px` }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+          {!hud.scoped && hud.breath < 0.99 && (
+            <div className="mt-1.5 h-[3px] w-full bg-bone/15">
+              <div
+                className={`h-full ${hud.exhausted ? "bg-blaze" : "bg-bone/80"}`}
+                style={{ width: `${hud.breath * 100}%`, transition: "width .1s linear" }}
+              />
+            </div>
+          )}
+        </div>
+
         <div
           className={`plate px-3.5 py-3 ${touch ? "pointer-events-auto" : ""}`}
           role={touch ? "button" : undefined}
           aria-label={touch ? "Isi ulang" : undefined}
           onPointerDown={touch ? () => game?.reload() : undefined}
         >
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-bone/12 pb-1.5">
+            <span className="text-[11px] font-semibold tracking-[0.2em] text-bone/90 uppercase">
+              {hud.rifleLabel}
+            </span>
+            {hud.suppressed && (
+              <span className="rounded-[2px] border border-brass/50 bg-brass/15 px-1.5 py-px text-[9px] font-semibold tracking-[0.18em] text-brass uppercase">
+                PEREDAM
+              </span>
+            )}
+          </div>
           <div className="flex items-end gap-3">
             <div className="flex items-end gap-[5px]" aria-label={`${hud.mag} peluru di magasin`}>
               {Array.from({ length: hud.magSize }, (_, i) => (
@@ -294,7 +457,9 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
             </div>
             <div className="leading-none">
               <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">CADANGAN</div>
-              <div className="tnum font-data text-2xl font-semibold text-bone">{hud.reserve}</div>
+              <div className="tnum font-data text-2xl font-semibold text-bone">
+                {hud.gameMode === "practice" || hud.gameMode === "sandbox" ? "∞" : hud.reserve}
+              </div>
             </div>
           </div>
           <div className="mt-2.5 flex items-center justify-between gap-3 text-[11px] font-semibold tracking-[0.22em]">
@@ -357,11 +522,29 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
                   <Kbd>E</Kbd> zero
                 </span>
                 <span className="flex items-center gap-1.5">
+                  <Kbd>T</Kbd> tandai
+                </span>
+                {hud.hasThermal && (
+                  <span className="flex items-center gap-1.5">
+                    <Kbd>N</Kbd> thermal{hud.thermalOn ? ": ON" : ""}
+                  </span>
+                )}
+                <span className="flex items-center gap-1.5">
                   <Kbd>Klik</Kbd> tembak
                 </span>
               </>
             ) : (
               <>
+                <span className="flex items-center gap-1.5">
+                  <Kbd>WASD</Kbd> jalan
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Kbd>Spasi</Kbd> lompat
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Kbd>C</Kbd>
+                  <Kbd>Z</Kbd> jongkok/tiarap
+                </span>
                 <span className="flex items-center gap-1.5">
                   <Kbd>Klik kanan</Kbd>
                   <Kbd>F</Kbd> teropong
@@ -370,11 +553,21 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
                   <Kbd>R</Kbd> isi ulang
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Kbd>C</Kbd> kamera peluru: {hud.camMode === "selalu" ? "selalu" : hud.camMode === "kena" ? "saat kena" : "mati"}
+                  <Kbd>H</Kbd> panggil{hud.callCooldown > 0 ? ` (${Math.ceil(hud.callCooldown)}d)` : ""}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Kbd>M</Kbd> {hud.muted ? "suara mati" : "suara"}
+                  <Kbd>V</Kbd> kamera: {hud.camMode === "selalu" ? "selalu" : hud.camMode === "kena" ? "kena" : "mati"}
                 </span>
+                {hud.gameMode === "practice" && (
+                  <span className="flex items-center gap-1.5">
+                    <Kbd>G</Kbd> angin: {hud.windLocked ? "mati" : "aktif"}
+                  </span>
+                )}
+                {hud.gameMode === "sandbox" && (
+                  <span className="flex items-center gap-1.5">
+                    <Kbd>F2</Kbd> panel spawn
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -383,28 +576,46 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
 
       {/* ─────────── kontrol sentuh ─────────── */}
       {touch && game && (
-        <div className="absolute bottom-5 right-4 flex flex-col items-end gap-3">
-          {hud.scoped && (
-            <div className="flex items-center gap-2">
-              <TouchBtn label={`Z ${hud.zero}`} className="h-11 w-11 text-[10px]" onPress={() => game.cycleZero(1, true)} />
-              <TouchBtn label="−" className="h-11 w-11 text-xl" onPress={() => game.zoomBy(1 / 1.3)} />
-              <TouchBtn label="+" className="h-11 w-11 text-xl" onPress={() => game.zoomBy(1.3)} />
-            </div>
-          )}
-          <div className="flex items-center gap-3">
-            {hud.scoped && (
-              <TouchBtn
-                label="Napas"
-                className="h-14 w-14 text-xs"
-                active={hud.holding}
-                onPress={() => game.setHold(true)}
-                onRelease={() => game.setHold(false)}
-              />
-            )}
-            <TouchBtn label="Teropong" className="h-14 w-14 text-[10px]" active={hud.scoped} onPress={() => game.toggleScope()} />
+        <>
+          <div className="absolute bottom-36 left-4 grid grid-cols-3 gap-1.5">
+            <div />
+            <TouchBtn label="▲" className="h-11 w-11 text-sm" onPress={() => game.setMoveInput(0, 1)} onRelease={() => game.setMoveInput(0, 0)} />
+            <div />
+            <TouchBtn label="◀" className="h-11 w-11 text-sm" onPress={() => game.setMoveInput(-1, 0)} onRelease={() => game.setMoveInput(0, 0)} />
+            <TouchBtn
+              label={hud.posture === "prone" ? "T" : hud.posture === "crouch" ? "J" : "B"}
+              className="h-11 w-11 text-xs"
+              active={hud.posture !== "stand"}
+              onPress={() => game.cyclePosture()}
+            />
+            <TouchBtn label="▶" className="h-11 w-11 text-sm" onPress={() => game.setMoveInput(1, 0)} onRelease={() => game.setMoveInput(0, 0)} />
+            <div />
+            <TouchBtn label="▼" className="h-11 w-11 text-sm" onPress={() => game.setMoveInput(0, -1)} onRelease={() => game.setMoveInput(0, 0)} />
+            <TouchBtn label="↑" className="h-11 w-11 text-sm" onPress={() => game.jump()} />
           </div>
-          <TouchBtn label="Tembak" className="h-20 w-20 !border-blaze !bg-blaze/85 text-base !text-ink" onPress={() => game.fire()} />
-        </div>
+          <div className="absolute bottom-5 right-4 flex flex-col items-end gap-3">
+            {hud.scoped && (
+              <div className="flex items-center gap-2">
+                <TouchBtn label={`Z ${hud.zero}`} className="h-11 w-11 text-[10px]" onPress={() => game.cycleZero(1, true)} />
+                <TouchBtn label="−" className="h-11 w-11 text-xl" onPress={() => game.zoomBy(1 / 1.3)} />
+                <TouchBtn label="+" className="h-11 w-11 text-xl" onPress={() => game.zoomBy(1.3)} />
+              </div>
+            )}
+            <div className="flex items-center gap-3">
+              {hud.scoped && (
+                <TouchBtn
+                  label="Napas"
+                  className="h-14 w-14 text-xs"
+                  active={hud.holding}
+                  onPress={() => game.setHold(true)}
+                  onRelease={() => game.setHold(false)}
+                />
+              )}
+              <TouchBtn label="Teropong" className="h-14 w-14 text-[10px]" active={hud.scoped} onPress={() => game.toggleScope()} />
+            </div>
+            <TouchBtn label="Tembak" className="h-20 w-20 !border-blaze !bg-blaze/85 text-base !text-ink" onPress={() => game.fire()} />
+          </div>
+        </>
       )}
     </div>
   );
