@@ -158,8 +158,10 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
   const [explodedMode, setExplodedMode] = useState(false);
   const [xrayMode, setXrayMode] = useState(false);
   const [showCallouts, setShowCallouts] = useState(true);
-  const [telemetryOpen, setTelemetryOpen] = useState(true);
+  const [telemetryOpen, setTelemetryOpen] = useState(() => window.innerHeight > 520);
+  const [dockOpen, setDockOpen] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const isTouch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
   const [fireSignal, setFireSignal] = useState(0);
   const [boltSignal, setBoltSignal] = useState(0);
@@ -276,20 +278,20 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
       aria-label="Bengkel dan Toko Senjata 3D"
     >
       {/* ─────────── TOP COMMAND BAR ─────────── */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-bone/15 bg-ink/90 px-3 py-2.5 backdrop-blur-md sm:px-5">
+      <header className="scroll-thin z-20 flex flex-wrap items-center justify-between gap-2 border-b border-bone/15 bg-ink/90 px-3 py-2.5 backdrop-blur-md sm:px-5 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:overflow-x-auto [@media(max-height:520px)]:py-1.5">
         {/* Kiri: Kembali + Pemilih 3 Senapan */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:gap-1.5">
           <button
             type="button"
             onClick={onClose}
-            className="border border-bone/30 bg-ink/70 px-3 py-1.5 text-xs font-bold tracking-[0.18em] text-bone uppercase transition-colors hover:border-blaze hover:text-blaze"
+            className="shrink-0 border border-bone/30 bg-ink/70 px-3 py-1.5 text-xs font-bold tracking-[0.18em] text-bone uppercase transition-colors hover:border-blaze hover:text-blaze [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-[10px]"
           >
             ← Kembali
           </button>
 
-          <div className="hidden h-6 w-px bg-bone/15 sm:block" />
+          <div className="hidden h-6 w-px bg-bone/15 sm:block [@media(max-height:520px)]:h-4" />
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilih senapan">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 [@media(max-height:520px)]:flex-nowrap" role="group" aria-label="Pilih senapan">
             {RIFLE_ORDER.map((id) => {
               const spec = RIFLES[id];
               const owned = hasRifle(profile, id);
@@ -321,7 +323,7 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
         </div>
 
         {/* Kanan: Kontrol Bengkel 3D + Dana */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2 [@media(max-height:520px)]:flex-nowrap">
           <button
             type="button"
             onClick={() => setExplodedMode((v) => !v)}
@@ -432,7 +434,7 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
 
         {/* Petunjuk orbit pojok kiri atas viewport */}
         <div className="pointer-events-none absolute left-4 top-3 hidden font-data text-[10px] tracking-[0.18em] text-reed/80 uppercase sm:block">
-          Seret: Putar 360° · Scroll: Zoom · Spasi: Uji Tembak
+          {isTouch ? "Geser: Putar 360° · Cubit: Zoom" : "Seret: Putar 360° · Scroll: Zoom · Spasi: Uji Tembak"}
         </div>
 
         {/* ─────────── FLOATING RIGHT TELEMETRY PANEL ─────────── */}
@@ -585,9 +587,9 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
         )}
 
         {/* ─────────── BOTTOM MODULAR ATTACHMENT DOCK ─────────── */}
-        <section className="absolute inset-x-0 bottom-0 z-20 border-t border-bone/15 bg-ink/88 px-3 pb-3 pt-2 backdrop-blur-md sm:px-5">
+        <section className="absolute inset-x-0 bottom-0 z-20 border-t border-bone/15 bg-ink/88 px-3 pb-3 pt-2 backdrop-blur-md sm:px-5 [@media(max-height:520px)]:pb-1.5 [@media(max-height:520px)]:pt-1.5">
           {/* Slot tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 [@media(max-height:520px)]:pb-1.5">
             <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Slot attachment">
               {SLOT_TABS.map(({ slot, label }) => {
                 const active = selectedSlot === slot;
@@ -597,8 +599,11 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => handleSelectSlot(slot, true)}
-                    className={`border px-3 py-1 font-data text-[11px] font-bold tracking-[0.2em] uppercase transition-colors ${
+                    onClick={() => {
+                      setDockOpen(true);
+                      handleSelectSlot(slot, true);
+                    }}
+                    className={`border px-3 py-1 font-data text-[11px] font-bold tracking-[0.2em] uppercase transition-colors [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[10px] ${
                       active
                         ? "border-blaze bg-blaze text-ink"
                         : "border-bone/20 bg-ink/70 text-bone/80 hover:border-bone/45 hover:text-bone"
@@ -609,21 +614,31 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
                 );
               })}
             </div>
-            {isPreviewing && (
+            <div className="flex items-center gap-2">
+              {isPreviewing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreview(null);
+                    setHoverPreview(null);
+                  }}
+                  className="font-data text-[11px] text-brass hover:underline"
+                >
+                  Kembali ke Loadout Terpasang
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  setPreview(null);
-                  setHoverPreview(null);
-                }}
-                className="font-data text-[11px] text-brass hover:underline"
+                onClick={() => setDockOpen((v) => !v)}
+                className="border border-bone/25 bg-ink/70 px-2 py-0.5 font-data text-[10px] font-semibold tracking-wider text-bone/85 uppercase hover:border-blaze"
               >
-                Kembali ke Loadout Terpasang
+                {dockOpen ? "Sembunyikan ▾" : "Attachment ▴"}
               </button>
-            )}
+            </div>
           </div>
 
           {/* Horizontal attachment cards */}
+          {dockOpen && (
           <div className="scroll-thin flex gap-2.5 overflow-x-auto pb-1">
             {slotItems.map((spec) => {
               const owned = hasAttachment(profile, selectedSlot, spec.id);
@@ -648,7 +663,7 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
                       setPreview((p) => ({ ...(p ?? {}), [selectedSlot]: spec.id }));
                     }
                   }}
-                  className={`flex min-w-[230px] max-w-[265px] shrink-0 cursor-pointer flex-col justify-between gap-2 border p-3 transition-colors ${
+                  className={`flex min-w-[230px] max-w-[265px] shrink-0 cursor-pointer flex-col justify-between gap-2 border p-3 transition-colors [@media(max-height:520px)]:min-w-[168px] [@media(max-height:520px)]:max-w-[195px] [@media(max-height:520px)]:gap-1 [@media(max-height:520px)]:p-2 ${
                     equipped
                       ? "border-blaze bg-blaze/15"
                       : previewed
@@ -671,10 +686,10 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
                         )}
                       </span>
                     </div>
-                    <div className="mt-1.5 font-display text-lg leading-tight font-bold tracking-wide text-bone">
+                    <div className="mt-1.5 font-display text-lg leading-tight font-bold tracking-wide text-bone [@media(max-height:520px)]:mt-1 [@media(max-height:520px)]:text-base">
                       {spec.name}
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-bone/75">{spec.description}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-bone/75 [@media(max-height:520px)]:hidden">{spec.description}</p>
                   </div>
 
                   <div className="flex justify-end">
@@ -725,6 +740,7 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
               );
             })}
           </div>
+          )}
         </section>
       </main>
     </div>
