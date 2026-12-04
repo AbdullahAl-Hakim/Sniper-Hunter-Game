@@ -1,0 +1,26 @@
+{
+  "name": "RIMBA — Sniper Hunter 3D",
+  "short_name": "RIMBA 3D",
+  "description": "Game berburu sniper 3D dengan balistik realistis, kamera peluru, dan bengkel senjata 3D.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#11150e",
+  "theme_color": "#11150e",
+  "categories": ["games"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

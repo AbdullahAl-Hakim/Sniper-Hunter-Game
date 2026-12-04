@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="58%">
+      <stop offset="0%" stop-color="#222d1b"/>
+      <stop offset="65%" stop-color="#11150e"/>
+      <stop offset="100%" stop-color="#080a06"/>
+    </radialGradient>
+    <radialGradient id="lens" cx="50%" cy="46%" r="42%">
+      <stop offset="0%" stop-color="#283820" stop-opacity="0.72"/>
+      <stop offset="70%" stop-color="#12180e" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#090c07" stop-opacity="0.98"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base tactical background -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Subtle outer tactical ring -->
+  <circle cx="256" cy="256" r="214" fill="none" stroke="#c8b070" stroke-opacity="0.2" stroke-width="3"/>
+
+  <!-- Scope lens housing -->
+  <circle cx="256" cy="256" r="186" fill="url(#lens)" stroke="#d9d3c3" stroke-opacity="0.82" stroke-width="10"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#c8b070" stroke-opacity="0.35" stroke-width="2.5" stroke-dasharray="10 12"/>
+
+  <!-- Minimalist stag silhouette in center -->
+  <g fill="#e8e2d0" opacity="0.92">
+    <!-- Antlers -->
+    <path d="M234 218 C218 192 194 176 174 166 C188 164 202 168 214 178 C206 160 202 142 204 126 C214 140 222 158 228 178 C232 162 238 148 244 138 C246 156 244 178 246 202 Z"/>
+    <path d="M278 218 C294 192 318 176 338 166 C324 164 310 168 298 178 C306 160 310 142 308 126 C298 140 290 158 284 178 C280 162 274 148 268 138 C266 156 268 178 266 202 Z"/>
+    <!-- Ears -->
+    <path d="M224 226 L194 212 L212 242 Z"/>
+    <path d="M288 226 L318 212 L300 242 Z"/>
+    <!-- Head & neck -->
+    <path d="M232 214 L280 214 L290 250 L274 294 L270 342 L242 342 L238 294 L222 250 Z"/>
+  </g>
+
+  <!-- Sniper crosshair reticle -->
+  <g stroke="#ff6a1f" stroke-linecap="round">
+    <!-- Main posts -->
+    <line x1="256" y1="48" x2="256" y2="196" stroke-width="9"/>
+    <line x1="256" y1="316" x2="256" y2="464" stroke-width="9"/>
+    <line x1="48" y1="256" x2="196" y2="256" stroke-width="9"/>
+    <line x1="316" y1="256" x2="464" y2="256" stroke-width="9"/>
+
+    <!-- Fine inner stadia lines -->
+    <line x1="256" y1="196" x2="256" y2="236" stroke-width="4"/>
+    <line x1="256" y1="276" x2="256" y2="316" stroke-width="4"/>
+    <line x1="196" y1="256" x2="236" y2="256" stroke-width="4"/>
+    <line x1="276" y1="256" x2="316" y2="256" stroke-width="4"/>
+
+    <!-- Mil-dot hash marks -->
+    <line x1="246" y1="214" x2="266" y2="214" stroke-width="3.5"/>
+    <line x1="246" y1="298" x2="266" y2="298" stroke-width="3.5"/>
+    <line x1="214" y1="246" x2="214" y2="266" stroke-width="3.5"/>
+    <line x1="298" y1="246" x2="298" y2="266" stroke-width="3.5"/>
+  </g>
+
+  <!-- Glowing center target dot -->
+  <circle cx="256" cy="256" r="10" fill="#ff6a1f" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="4.5" fill="#fff2e8"/>
+</svg>
