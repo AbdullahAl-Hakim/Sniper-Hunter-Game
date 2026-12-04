@@ -223,21 +223,6 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
             </div>
           )}
 
-          {!hud.scoped && hud.gameMode === "sandbox" && (
-            <div className="plate mt-2.5 w-60 max-w-[62vw] border-l-2 !border-l-emerald-400 px-3 py-2">
-              <div className="text-[10px] font-semibold tracking-[0.26em] text-emerald-400">MODE SANDBOX</div>
-              <div className="mt-0.5 text-xs text-bone/90">Spawn hewan &amp; uji model 3D</div>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-reed">
-                <span>Amunisi ∞</span>
-                {!touch && (
-                  <span className="flex items-center gap-1">
-                    <Kbd>F2</Kbd> panel spawn
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
           {!hud.scoped && hud.gameMode === "practice" && (
             <div className="plate mt-2.5 w-60 max-w-[62vw] px-3 py-2">
               <div className="text-[10px] font-semibold tracking-[0.26em] text-blaze">MODE LATIHAN</div>
@@ -458,7 +443,7 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
             <div className="leading-none">
               <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">CADANGAN</div>
               <div className="tnum font-data text-2xl font-semibold text-bone">
-                {hud.gameMode === "practice" || hud.gameMode === "sandbox" ? "∞" : hud.reserve}
+                {hud.gameMode === "practice" ? "∞" : hud.reserve}
               </div>
             </div>
           </div>
@@ -561,11 +546,6 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
                 {hud.gameMode === "practice" && (
                   <span className="flex items-center gap-1.5">
                     <Kbd>G</Kbd> angin: {hud.windLocked ? "mati" : "aktif"}
-                  </span>
-                )}
-                {hud.gameMode === "sandbox" && (
-                  <span className="flex items-center gap-1.5">
-                    <Kbd>F2</Kbd> panel spawn
                   </span>
                 )}
               </>

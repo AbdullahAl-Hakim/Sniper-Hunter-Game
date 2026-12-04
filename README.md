@@ -21,7 +21,7 @@ Game berburu sniper 3D berbasis **React + Vite + TypeScript + Three.js** dengan 
 ## Fitur Utama
 
 - **Balistik Realistis & Bullet Cam** — Perhitungan gravitasi, hambatan udara (*drag*), arah & kecepatan angin, pengaturan *zeroing* jarak, stabilisasi napas, serta kamera peluru sinematik saat mengenai target.
-- **4 Mode Permainan** — **Berburu Bebas** (*Hunt*), **Misi** (*Mission*), **Lapangan Latihan** (*Practice*), dan **Sandbox** (dilengkapi Admin Panel via `F2`).
+- **3 Mode Permainan** — **Berburu Bebas** (*Hunt*), **Misi** (*Mission*), dan **Lapangan Latihan** (*Practice*).
 - **3 Wilayah 3D** — **Lembah Rimba**, **Puncak Salju**, dan **Sabana Senja** lengkap dengan satwa 3D (*deer*, *wolf*, *bear*).
 - **Workshop / Armory 3D** — Pilihan 3 kaliber senapan (`.243`, `.308`, `.338`) dengan kustomisasi *attachment*:
   - **Muzzle:** Suppressor, Muzzle Brake

@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MAPS, WATER_LEVEL, World, getStandY, heightAt, type MapId } from "./world";
 import { AnimalManager, ZONE_INFO, type Animal, type Hit, type Zone } from "./animals";
-import { isWolfModelReady } from "./animalModels";
 import { MUZZLE_FWD, SIGHT_H, ZERO_DISTANCES, computeZeroAngles, solve, stepBullet } from "./ballistics";
 import { Particles, ShockRings, Trail, makeBullet, makeFlash, makeRifle } from "./effects";
 import { Sfx } from "./audio";
@@ -120,7 +119,6 @@ export class Game {
 
   private mode: "menu" | "play" | "bulletcam" = "menu";
   private paused = false;
-  private adminOpen = false;
   private ended = false;
   private played = false;
   private timeScale = 1;
@@ -404,10 +402,6 @@ export class Game {
       this.rangeTargets.rebuild();
       this.rangeTargets.setActive(true);
       this.contracts = [];
-    } else if (this.gameMode === "sandbox") {
-      this.animals.clear();
-      this.rangeTargets.setActive(false);
-      this.contracts = [];
     } else if (this.gameMode === "mission") {
       this.rangeTargets.setActive(false);
       const m = getMission(this.opts.missionId);
@@ -424,7 +418,6 @@ export class Game {
     this.played = true;
     this.mode = "play";
     this.paused = false;
-    this.adminOpen = false;
     this.ended = false;
     this.timeScale = 1;
     this.score = this.kills = this.shots = this.hits = this.longest = 0;
@@ -435,7 +428,7 @@ export class Game {
     this.magSize = this.loadout.magSize;
     this.mag = this.magSize;
     this.reserve =
-      this.gameMode === "practice" || this.gameMode === "sandbox"
+      this.gameMode === "practice"
         ? 999
         : Math.max(0, this.loadout.totalAmmo - this.magSize);
     this.boltTime = this.loadout.boltTime;
@@ -480,10 +473,6 @@ export class Game {
 
     if (this.gameMode === "practice") {
       this.yaw = 0;
-    } else if (this.gameMode === "sandbox") {
-      this.yaw = 0;
-      // Spawn 1 Serigala 3D langsung di depan agar bisa langsung dicek
-      this.animals.spawnSpeciesAt("serigala", 0, -30, Math.PI * 0.5);
     } else if (this.activeMission) {
       this.yaw = this.activeMission.spawn.yaw;
     } else {
@@ -524,7 +513,6 @@ export class Game {
     this.mode = "menu";
     this.ended = false;
     this.paused = false;
-    this.adminOpen = false;
     this.thermalOn = false;
     this.animals.setThermal(false);
     this.spotted = [];
@@ -536,52 +524,6 @@ export class Game {
 
   togglePracticeWind() {
     if (this.mode !== "play" || this.gameMode !== "practice" || this.paused) return;
-    this.adminToggleWind();
-  }
-
-  /* ── API Panel Admin / Percobaan ── */
-
-  setAdminOpen(open: boolean) {
-    this.adminOpen = open;
-    if (open) {
-      this.keys.clear();
-      if (document.pointerLockElement) document.exitPointerLock();
-    } else if (this.mode === "play" && !this.ended) {
-      this.paused = false;
-      this.last = performance.now();
-      this.sfx.suspend(false);
-      this.requestLock();
-    }
-  }
-
-  adminSpawn(speciesId: string, dist: number, count = 1) {
-    const fx = -Math.sin(this.yaw);
-    const fz = -Math.cos(this.yaw);
-    const rx = Math.cos(this.yaw);
-    const rz = -Math.sin(this.yaw);
-    for (let i = 0; i < count; i++) {
-      const side = (i - (count - 1) / 2) * 3.8;
-      const sx = this.playerX + fx * dist + rx * side;
-      const sz = this.playerZ + fz * dist + rz * side;
-      this.animals.spawnSpeciesAt(speciesId, sx, sz, this.yaw + Math.PI * 0.5);
-    }
-    this.cb.onMessage(`Spawn ${count}× ${speciesId.replace("_", " ")} (${dist} m)`);
-    this.emitHud();
-  }
-
-  adminClearAnimals() {
-    this.animals.clear();
-    this.cb.onMessage("Semua hewan dihapus");
-    this.emitHud();
-  }
-
-  adminToggleFreeze(): boolean {
-    this.animals.frozen = !this.animals.frozen;
-    this.cb.onMessage(this.animals.frozen ? "AI Hewan dibekukan" : "AI Hewan berjalan normal");
-    return this.animals.frozen;
-  }
-
-  adminToggleWind(): boolean {
     this.windLocked = !this.windLocked;
     if (this.windLocked) {
       this.wind.set(0, 0, 0);
@@ -593,25 +535,6 @@ export class Game {
     }
     this.rangeT = 0;
     this.emitHud();
-    return this.windLocked;
-  }
-
-  adminRefillAmmo() {
-    this.mag = this.magSize;
-    this.reserve = 999;
-    this.reloadT = 0;
-    this.boltT = 0;
-    this.cb.onMessage("Amunisi diisi penuh");
-    this.emitHud();
-  }
-
-  adminGetState() {
-    return {
-      frozen: this.animals.frozen,
-      windLocked: this.windLocked,
-      animalCount: this.animals.animals.length,
-      wolf3dReady: isWolfModelReady(),
-    };
   }
 
   fire() {
@@ -1053,7 +976,7 @@ export class Game {
       if (this.reloadT <= 0) {
         const take = Math.min(this.magSize - this.mag, this.reserve);
         this.mag += take;
-        this.reserve = this.gameMode === "practice" || this.gameMode === "sandbox" ? 999 : this.reserve - take;
+        this.reserve = this.gameMode === "practice" ? 999 : this.reserve - take;
       }
     }
 
@@ -1765,7 +1688,7 @@ export class Game {
     } catch {
       /* penyimpanan tidak tersedia */
     }
-    const isNonCompetitive = this.gameMode === "practice" || this.gameMode === "sandbox";
+    const isNonCompetitive = this.gameMode === "practice";
     const newBest = !isNonCompetitive && this.score > best;
     if (newBest) {
       try {
@@ -2109,7 +2032,7 @@ export class Game {
     const was = this.locked;
     this.locked = document.pointerLockElement === this.renderer.domElement;
     if (this.locked) this.freeLook = false;
-    else if (was && !this.paused && !this.adminOpen && this.mode !== "menu" && !this.ended) this.pause();
+    else if (was && !this.paused && this.mode !== "menu" && !this.ended) this.pause();
   };
 
   private onLockError = () => this.enableFreeLook();
@@ -2162,11 +2085,6 @@ export class Game {
     if (e.repeat) return;
     this.keys.add(code);
     if (this.mode === "menu" || this.ended) return;
-    if (code === "F2" && this.gameMode === "sandbox") {
-      e.preventDefault();
-      this.cb.onAdminToggle?.();
-      return;
-    }
     if (code === "Escape" || code === "KeyP") {
       if (!this.paused) this.pause();
       return;

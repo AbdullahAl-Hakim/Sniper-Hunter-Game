@@ -148,7 +148,6 @@ export interface GameCallbacks {
   onResult: (r: ShotResult) => void;
   onMessage: (m: string) => void;
   onPause: () => void;
-  onAdminToggle?: () => void;
   onEnd: (s: Summary) => void;
   onFlash: () => void;
 }

@@ -156,13 +156,6 @@ export default function Menu({
     setStep("practice");
   };
 
-  const openSandbox = () => {
-    onChange({ ...opts, gameMode: "sandbox" });
-    onPreviewMap(opts.mapId);
-    onPreviewEnvironment(curTime, curWeather);
-    setStep("sandbox");
-  };
-
   return (
     <div className="scroll-thin absolute inset-0 overflow-y-auto font-hud">
       {/* Vignette gelap halus agar kartu vertikal menyala kontras */}
@@ -241,10 +234,10 @@ export default function Menu({
           </div>
         </header>
 
-        {/* ─────────── HUB VIEW: 4 Tall Vertical Scenic Mode Cards ─────────── */}
+        {/* ─────────── HUB VIEW: 3 Tall Vertical Scenic Mode Cards ─────────── */}
         {step === "hub" ? (
           <section className="flex flex-1 flex-col justify-center py-2">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
               {[
                 {
                   id: "hunt",
@@ -278,17 +271,6 @@ export default function Menu({
                   img: latihanImg,
                   onClick: openPractice,
                   delay: "0.14s",
-                },
-                {
-                  id: "sandbox",
-                  num: "04",
-                  tag: "SPAWN ADMIN · AMUNISI ∞",
-                  title: "SANDBOX",
-                  desc: "Mode percobaan bebas: spawn hewan 3D di depanmu, bekukan AI, atur angin, dan uji semua senjata.",
-                  cta: "PILIH ARENA",
-                  img: savanaImg,
-                  onClick: openSandbox,
-                  delay: "0.19s",
                 },
               ].map((card) => (
                 <div
@@ -357,18 +339,14 @@ export default function Menu({
                         ? "BERBURU BEBAS"
                         : step === "mission"
                           ? `MISI BERBURU · ${completedMissions.length}/${MISSIONS.length} SELESAI`
-                          : step === "sandbox"
-                            ? "MODE PERCOBAAN · PANEL SPAWN [F2]"
-                            : "MODE LATIHAN"}
+                          : "MODE LATIHAN"}
                     </div>
                     <h2 className="font-display text-3xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-4xl">
                       {step === "hunt"
                         ? "PILIH ARENA BERBURU"
                         : step === "mission"
                           ? "PILIH OPERASI MISI"
-                          : step === "sandbox"
-                            ? "PILIH ARENA SANDBOX"
-                            : "LAPANGAN TEMBAK"}
+                          : "LAPANGAN TEMBAK"}
                     </h2>
                   </div>
                 </div>
@@ -397,8 +375,8 @@ export default function Menu({
                 </div>
               </div>
 
-              {/* ── HUNT & SANDBOX: Pemilih Waktu & Cuaca + 3 Tall Vertical Biome Poster Cards ── */}
-              {(step === "hunt" || step === "sandbox") && (
+              {/* ── HUNT: Pemilih Waktu & Cuaca + 3 Tall Vertical Biome Poster Cards ── */}
+              {step === "hunt" && (
                 <>
                   <div className="plate mb-4 flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
                     <Segmented<TimeOfDay>
@@ -433,7 +411,7 @@ export default function Menu({
                   {MAP_ORDER.map((id, idx) => {
                     const m = MAPS[id];
                     const active = opts.mapId === id;
-                    const mode: GameMode = step === "sandbox" ? "sandbox" : "hunt";
+                    const mode: GameMode = "hunt";
                     return (
                       <div
                         key={id}
@@ -465,7 +443,7 @@ export default function Menu({
 
                         <div className="relative z-10 flex items-center justify-between p-4">
                           <span className="border border-bone/30 bg-ink/70 px-2.5 py-0.5 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
-                            {step === "sandbox" ? `SANDBOX 0${idx + 1}` : `ARENA 0${idx + 1}`}
+                            {`ARENA 0${idx + 1}`}
                           </span>
                           <span className="border border-brass/50 bg-ink/75 px-2.5 py-0.5 font-data text-[11px] font-semibold text-brass backdrop-blur-xs">
                             {windLabel(m.windMult)}
@@ -481,7 +459,7 @@ export default function Menu({
                           </h3>
                           <p className="mt-1.5 text-sm leading-snug text-bone/90 hud-shadow">{m.subtitle}</p>
                           <div className="mt-2 font-data text-xs text-reed">
-                            {step === "sandbox" ? "Tekan F2 di dalam game untuk Panel Spawn & AI" : m.habitat}
+                            {m.habitat}
                           </div>
 
                           <button
@@ -494,7 +472,7 @@ export default function Menu({
                             }}
                             className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-4 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
                           >
-                            {step === "sandbox" ? "MULAI SANDBOX ▸" : "MULAI BERBURU ▸"}
+                            {"MULAI BERBURU ▸"}
                           </button>
                         </div>
                       </div>

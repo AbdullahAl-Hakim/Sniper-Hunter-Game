@@ -24,13 +24,11 @@ export function Pause({
   hud,
   onResume,
   onSettings,
-  onAdmin,
   onEnd,
 }: {
   hud: HudState | null;
   onResume: () => void;
   onSettings: () => void;
-  onAdmin?: () => void;
   onEnd: () => void;
 }) {
   return (
@@ -71,15 +69,6 @@ export function Pause({
           >
             Pengaturan
           </button>
-          {onAdmin && hud?.gameMode === "sandbox" && (
-            <button
-              type="button"
-              onClick={onAdmin}
-              className="border border-emerald-400/50 bg-emerald-400/10 px-6 py-2.5 text-lg font-medium tracking-wide text-emerald-300 transition-colors hover:bg-emerald-400 hover:text-ink"
-            >
-              Panel Spawn [F2]
-            </button>
-          )}
           <button
             type="button"
             onClick={onEnd}
@@ -124,9 +113,7 @@ export function Results({
                 ? "LAPORAN MISI"
                 : s.gameMode === "practice"
                   ? "LAPORAN LATIHAN"
-                  : s.gameMode === "sandbox"
-                    ? "LAPORAN SANDBOX"
-                    : "LAPORAN PERBURUAN"}
+                  : "LAPORAN PERBURUAN"}
             </span>
             <span className="rule-ticks h-2 flex-1 opacity-60" />
           </div>
@@ -164,7 +151,7 @@ export function Results({
           </div>
 
           {/* ─────────── ringkasan keuangan & kontrak ─────────── */}
-          {s.gameMode !== "practice" && s.gameMode !== "sandbox" && (
+          {s.gameMode !== "practice" && (
             <div className="plate mt-6 grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
               <div>
                 <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">HADIAH TROFI</div>

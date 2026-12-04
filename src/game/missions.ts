@@ -1,6 +1,6 @@
 import type { MapId } from "./world";
 
-export type GameMode = "hunt" | "mission" | "practice" | "sandbox";
+export type GameMode = "hunt" | "mission" | "practice";
 
 export interface MissionGroup {
   ids: string[];

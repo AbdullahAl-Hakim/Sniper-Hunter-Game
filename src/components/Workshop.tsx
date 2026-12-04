@@ -3,7 +3,6 @@ import {
   ATTACHMENTS,
   RIFLE_ORDER,
   RIFLES,
-  addMoney,
   buyAttachment,
   buyRifle,
   computeLoadout,
@@ -386,20 +385,6 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
             <span className="mr-1.5 text-[10px] font-semibold tracking-[0.2em] text-reed">DANA</span>
             <span className="tnum font-data text-sm font-bold text-brass">${fmt(profile.money)}</span>
           </div>
-
-          {/* TEMP: tombol uji coba tambah uang */}
-          <button
-            type="button"
-            onClick={() => {
-              sfxRef.current?.init();
-              sfxRef.current?.cash();
-              onProfileChange(addMoney(profile, 1000));
-            }}
-            className="border border-blaze/60 bg-blaze/15 px-2 py-1.5 font-data text-[10px] font-semibold text-blaze transition-colors hover:bg-blaze hover:text-ink"
-            title="Tombol sementara untuk percobaan"
-          >
-            +$1K (TES)
-          </button>
         </div>
       </header>
 

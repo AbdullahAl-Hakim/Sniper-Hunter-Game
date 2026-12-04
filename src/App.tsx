@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import AdminPanel from "./components/AdminPanel";
 import Hud from "./components/Hud";
 import Menu, { type MenuOptions } from "./components/Menu";
 import { Loading, Pause, Results } from "./components/Overlays";
@@ -39,9 +38,6 @@ export default function App() {
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [workshopOpen, setWorkshopOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
-  const adminOpenRef = useRef(false);
-  adminOpenRef.current = adminOpen;
   const [best, setBest] = useState(0);
   const [touch, setTouch] = useState(false);
   const settingsRef = useRef(settings);
@@ -78,31 +74,19 @@ export default function App() {
             setMessage({ id, text });
             later(() => setMessage((cur) => (cur && cur.id === id ? null : cur)), 2800);
           },
-          onPause: () => {
-            if (!adminOpenRef.current) setScreen("pause");
-          },
-          onAdminToggle: () => {
-            setAdminOpen((prev) => {
-              const next = !prev;
-              gameRef.current?.setAdminOpen(next);
-              return next;
-            });
-          },
+          onPause: () => setScreen("pause"),
           onEnd: (s) => {
             setSummary(s);
             setBest(s.best);
             setProfile(loadProfile());
             setCompletedMissions(loadCompletedMissions());
             setSettingsOpen(false);
-            setAdminOpen(false);
             setScreen("result");
           },
           onFlash: () => setFlash((f) => f + 1),
         });
         gameRef.current = game;
         game.applySettings(settingsRef.current);
-        // hook pengujian: buka dengan #debug untuk mengakses instance dari konsol
-        if (window.location.hash.includes("debug")) (window as unknown as { __rimba?: Game }).__rimba = game;
         setTouch(game.isTouch);
         setBest(Game.bestScore());
         setScreen("menu");
@@ -136,7 +120,6 @@ export default function App() {
       const merged = override ? { ...opts, ...override } : opts;
       setWorkshopOpen(false);
       setSettingsOpen(false);
-      setAdminOpen(false);
       setToasts([]);
       setResult(null);
       setMessage(null);
@@ -149,22 +132,8 @@ export default function App() {
 
   const resume = useCallback(() => {
     setSettingsOpen(false);
-    setAdminOpen(false);
     gameRef.current?.resume();
     setScreen("play");
-  }, []);
-
-  const openAdminFromPause = useCallback(() => {
-    setSettingsOpen(false);
-    setAdminOpen(true);
-    setScreen("play");
-    gameRef.current?.resume();
-    gameRef.current?.setAdminOpen(true);
-  }, []);
-
-  const closeAdmin = useCallback(() => {
-    setAdminOpen(false);
-    gameRef.current?.setAdminOpen(false);
   }, []);
 
   const endSession = useCallback(() => {
@@ -214,12 +183,8 @@ export default function App() {
           hud={hud}
           onResume={resume}
           onSettings={() => setSettingsOpen(true)}
-          onAdmin={openAdminFromPause}
           onEnd={endSession}
         />
-      )}
-      {screen === "play" && adminOpen && gameRef.current && (
-        <AdminPanel game={gameRef.current} onClose={closeAdmin} />
       )}
       {screen === "result" && summary && <Results s={summary} onAgain={start} onMenu={toMenu} />}
 
