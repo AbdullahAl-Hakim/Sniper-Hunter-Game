@@ -120,6 +120,11 @@ export default function App() {
     };
   }, []);
 
+  // Workshop punya WebGLRenderer sendiri: hentikan render game di belakangnya
+  useEffect(() => {
+    gameRef.current?.setSuspended(workshopOpen && screen === "menu");
+  }, [workshopOpen, screen]);
+
   const handleProfileChange = useCallback((next: PlayerProfile) => {
     setProfile(next);
     saveProfile(next);

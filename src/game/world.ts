@@ -1,6 +1,18 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { TimeOfDay, WeatherKind } from "./types";
+import type { GraphicsQuality, TimeOfDay, WeatherKind } from "./types";
+
+/** Beban dunia per preset grafis (bukan cuma pixelRatio). */
+export const QUALITY_PRESETS: Record<
+  GraphicsQuality,
+  { terrainSeg: number; vegetation: number; treeShadows: boolean; precip: number }
+> = {
+  low: { terrainSeg: 150, vegetation: 0.45, treeShadows: false, precip: 250 },
+  medium: { terrainSeg: 200, vegetation: 0.75, treeShadows: true, precip: 450 },
+  high: { terrainSeg: 300, vegetation: 1, treeShadows: true, precip: 900 },
+};
+
+type ChunkItem = { x: number; z: number; m: THREE.Matrix4; c?: THREE.Color };
 
 export const WATER_LEVEL = -4.4;
 export const WORLD_RADIUS = 760;
@@ -448,10 +460,13 @@ export class World {
   private precipMat: THREE.PointsMaterial;
   private timeOfDay: TimeOfDay = "pagi";
   private weather: WeatherKind = "cerah";
+  private quality: GraphicsQuality = "high";
+  private mapId: MapId = "lembah";
   recommendedExposure = 1.05;
 
-  constructor(scene: THREE.Scene, maxAniso: number) {
+  constructor(scene: THREE.Scene, maxAniso: number, quality: GraphicsQuality = "high") {
     this.scene = scene;
+    this.quality = quality;
     this.detailTex = detailTexture();
     this.detailTex.repeat.set(2400 / 9, 2400 / 9);
     this.detailTex.anisotropy = Math.min(8, maxAniso);
@@ -536,6 +551,7 @@ export class World {
     this.precip = new THREE.Points(pGeo, this.precipMat);
     this.precip.frustumCulled = false;
     this.precip.visible = false;
+    pGeo.setDrawRange(0, QUALITY_PRESETS[this.quality].precip);
     scene.add(this.precip);
 
     // ── awan (persisten, warna & opasitas diperbarui saat ganti peta)
@@ -589,7 +605,16 @@ export class World {
     }
   }
 
+  /** Ganti preset grafis; dunia dibangun ulang hanya bila beban geometri berubah. */
+  setQuality(q: GraphicsQuality) {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.precip.geometry.setDrawRange(0, QUALITY_PRESETS[q].precip);
+    this.setMap(this.mapId);
+  }
+
   setMap(id: MapId) {
+    this.mapId = id;
     setActiveMap(id);
     this.clearGroup();
     this.grid.clear();
@@ -616,12 +641,13 @@ export class World {
       }),
     );
     water.position.y = WATER_LEVEL;
+    water.frustumCulled = false;
     this.group.add(water);
   }
 
   private buildTerrain(mapId: MapId) {
     const SIZE = 2400;
-    const SEG = 300;
+    const SEG = QUALITY_PRESETS[this.quality].terrainSeg;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
@@ -718,7 +744,7 @@ export class World {
 
     const mesh = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ vertexColors: true, map: this.detailTex, roughness: 1, metalness: 0 }),
+      new THREE.MeshLambertMaterial({ vertexColors: true, map: this.detailTex }),
     );
     this.group.add(mesh);
   }
@@ -756,13 +782,19 @@ export class World {
       (kind < pineRatio ? pines : broads).push({ x, z, h, s, rot, tint });
     }
 
+    // preset kualitas: pangkas vegetasi secara deterministik (posisi tetap sama antar preset)
+    const Q = QUALITY_PRESETS[this.quality];
+    const keep = (i: number) => Q.vegetation >= 1 || ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) < Q.vegetation;
+    const pinesK = pines.filter((_, i) => keep(i));
+    const broadsK = broads.filter((_, i) => keep(i + 7919));
+
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     const v = new THREE.Vector3();
     const sc = new THREE.Vector3();
     const col = new THREE.Color();
-    const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+    const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
     VIEW_TREES.length = 0;
     const place = (list: T[], geo: THREE.BufferGeometry, palette: string[], trunkH: number, crownH: number) => {
@@ -770,19 +802,17 @@ export class World {
         geo.dispose();
         return;
       }
-      const inst = new THREE.InstancedMesh(geo, treeMat, list.length);
-      list.forEach((t, i) => {
+      const items: ChunkItem[] = [];
+      for (const t of list) {
         e.set(0, t.rot, 0);
         q.setFromEuler(e);
         v.set(t.x, t.h - 0.15, t.z);
         const wide = mapId === "savana" ? 1.25 : 1.0;
         sc.set(t.s * wide, t.s * (0.9 + t.tint * 0.25), t.s * wide);
-        m4.compose(v, q, sc);
-        inst.setMatrixAt(i, m4);
         col.set(palette[Math.floor(t.tint * palette.length) % palette.length]);
         const k = 0.85 + ((t.tint * 7) % 1) * 0.3;
         col.multiplyScalar(k);
-        inst.setColorAt(i, col);
+        items.push({ x: t.x, z: t.z, m: new THREE.Matrix4().compose(v, q, sc), c: col.clone() });
         if (Math.hypot(t.x, t.z) < 820) {
           VIEW_TREES.push({ x: t.x, z: t.z, top: t.h + crownH * t.s, rad: 1.5 * t.s * wide });
           const tc: TreeCol = { x: t.x, z: t.z, r: 0.24 * t.s, base: t.h - 0.3, top: t.h + trunkH * t.s };
@@ -791,11 +821,8 @@ export class World {
           if (arr) arr.push(tc);
           else this.grid.set(key, [tc]);
         }
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      inst.frustumCulled = false;
-      this.group.add(inst);
+      }
+      this.addChunked(geo, treeMat, items);
     };
 
     const pinePalette =
@@ -811,12 +838,12 @@ export class World {
           ? ["#6d7a32", "#888c38", "#b5842e", "#5b6b2c", "#9c722f"]
           : ["#c98a2c", "#b0562a", "#8e9a3c", "#d6a730", "#6c8a3a", "#c4702a"];
 
-    place(pines, pineGeometry(mapId === "salju"), pinePalette, 4.6, 6.2);
-    place(broads, broadleafGeometry(), broadPalette, 2.8, 4.6);
+    place(pinesK, pineGeometry(mapId === "salju"), pinePalette, 4.6, 6.2);
+    place(broadsK, broadleafGeometry(), broadPalette, 2.8, 4.6);
 
-    // ── bayangan pohon (cakram tipis mengikuti kemiringan tanah)
-    const all = pines.concat(broads);
-    if (all.length > 0) {
+    // ── bayangan pohon (cakram tipis mengikuti kemiringan tanah); dimatikan di preset rendah
+    const all = pinesK.concat(broadsK);
+    if (all.length > 0 && Q.treeShadows) {
       const shGeo = new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2);
       const shMat = new THREE.MeshBasicMaterial({
         color: theme.shadowColor,
@@ -827,10 +854,10 @@ export class World {
         polygonOffsetFactor: -4,
         polygonOffsetUnits: -4,
       });
-      const shadows = new THREE.InstancedMesh(shGeo, shMat, all.length);
       const up = new THREE.Vector3(0, 1, 0);
       const nrm = new THREE.Vector3();
-      all.forEach((t, i) => {
+      const items: ChunkItem[] = [];
+      for (const t of all) {
         const ox = -SUN_DIR.x * t.s * 1.5;
         const oz = -SUN_DIR.z * t.s * 1.5;
         const x = t.x + ox;
@@ -840,22 +867,15 @@ export class World {
         q.setFromUnitVectors(up, nrm);
         v.set(x, h + 0.14, z);
         sc.set(t.s * 1.9, 1, t.s * 1.9);
-        m4.compose(v, q, sc);
-        shadows.setMatrixAt(i, m4);
-      });
-      shadows.frustumCulled = false;
-      shadows.renderOrder = 1;
-      this.group.add(shadows);
+        items.push({ x, z, m: new THREE.Matrix4().compose(v, q, sc) });
+      }
+      this.addChunked(shGeo, shMat, items, 1);
     }
 
     // ── batu
-    const rockCount = mapId === "savana" ? 640 : mapId === "salju" ? 580 : 520;
+    const rockCount = Math.round((mapId === "savana" ? 640 : mapId === "salju" ? 580 : 520) * Q.vegetation);
     const rockBaseColor = mapId === "salju" ? "#5a636d" : mapId === "savana" ? "#9c6c4a" : "#8b867b";
-    const rockInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(1, 0),
-      new THREE.MeshStandardMaterial({ color: rockBaseColor, roughness: 0.95, flatShading: true }),
-      rockCount,
-    );
+    const rockItems: ChunkItem[] = [];
     for (let i = 0; i < rockCount; i++) {
       let x: number;
       let z: number;
@@ -880,7 +900,6 @@ export class World {
       v.set(x, h + s * 0.15, z);
       sc.set(sx, sy, sz);
       m4.compose(v, q, sc);
-      rockInst.setMatrixAt(i, m4);
       if (mapId === "salju") {
         col.setHSL(0.58, 0.08 + rng() * 0.06, 0.3 + rng() * 0.18);
       } else if (mapId === "savana") {
@@ -888,7 +907,7 @@ export class World {
       } else {
         col.setHSL(0.09, 0.06 + rng() * 0.06, 0.42 + rng() * 0.2);
       }
-      rockInst.setColorAt(i, col);
+      rockItems.push({ x, z, m: m4.clone(), c: col.clone() });
       const rad = Math.max(sx, sz) * 0.85;
       if (rad > 0.3 && Math.hypot(x, z) < 820) {
         const rc: TreeCol = { x, z, r: rad, base: h - 0.5, top: h + s * 0.15 + sy * 0.85 };
@@ -898,16 +917,14 @@ export class World {
         else this.rockGrid.set(key, [rc]);
       }
     }
-    rockInst.frustumCulled = false;
-    this.group.add(rockInst);
+    this.addChunked(
+      new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshLambertMaterial({ color: rockBaseColor, flatShading: true }),
+      rockItems,
+    );
 
     // ── semak
-    const bushCount = mapId === "savana" ? 950 : mapId === "salju" ? 980 : 1250;
-    const bushInst = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1, 0),
-      new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, flatShading: true }),
-      bushCount,
-    );
+    const bushCount = Math.round((mapId === "savana" ? 950 : mapId === "salju" ? 980 : 1250) * Q.vegetation);
     const bushPal =
       mapId === "salju"
         ? ["#b8cad4", "#7e95a0", "#d8e5ec", "#5e747c"]
@@ -915,6 +932,7 @@ export class World {
           ? ["#968438", "#757830", "#b5853b", "#64692c", "#a36a30"]
           : ["#5b6f33", "#6f7a36", "#9a7a34", "#4f6230", "#a8632e"];
     this.bushes = [];
+    const bushItems: ChunkItem[] = [];
     for (let i = 0; i < bushCount; i++) {
       let x = 0;
       let z = 0;
@@ -931,19 +949,54 @@ export class World {
       v.set(x, h + s * 0.25, z);
       sc.set(s * 1.25, s * 0.75, s * 1.25);
       m4.compose(v, q, sc);
-      bushInst.setMatrixAt(i, m4);
       col.set(bushPal[Math.floor(rng() * bushPal.length)]);
-      bushInst.setColorAt(i, col);
+      bushItems.push({ x, z, m: m4.clone(), c: col.clone() });
       if (Math.hypot(x, z) < 780) this.bushes.push({ x, z, r: s * 1.35 });
     }
-    bushInst.frustumCulled = false;
-    this.group.add(bushInst);
+    this.addChunked(
+      new THREE.IcosahedronGeometry(1, 0),
+      new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true }),
+      bushItems,
+    );
+  }
+
+  /**
+   * Bagi instance ke petak-petak 300 m agar frustum culling bisa membuang
+   * petak di luar pandangan (sebelumnya satu InstancedMesh raksasa selalu dirender penuh).
+   */
+  private addChunked(geo: THREE.BufferGeometry, mat: THREE.Material, items: ChunkItem[], renderOrder = 0) {
+    if (items.length === 0) {
+      geo.dispose();
+      mat.dispose();
+      return;
+    }
+    const TILE = 300;
+    const buckets = new Map<string, ChunkItem[]>();
+    for (const it of items) {
+      const key = `${Math.floor(it.x / TILE)},${Math.floor(it.z / TILE)}`;
+      const b = buckets.get(key);
+      if (b) b.push(it);
+      else buckets.set(key, [it]);
+    }
+    for (const list of buckets.values()) {
+      const inst = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((it, i) => {
+        inst.setMatrixAt(i, it.m);
+        if (it.c) inst.setColorAt(i, it.c);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      inst.frustumCulled = true;
+      inst.renderOrder = renderOrder;
+      this.group.add(inst);
+    }
   }
 
   /** Dek kayu tempat pemburu mengintai. */
   private buildStand() {
-    const wood = new THREE.MeshStandardMaterial({ color: "#6b4a2c", roughness: 0.9, flatShading: true });
-    const dark = new THREE.MeshStandardMaterial({ color: "#3f2c1b", roughness: 0.95, flatShading: true });
+    const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2c", flatShading: true });
+    const dark = new THREE.MeshLambertMaterial({ color: "#3f2c1b", flatShading: true });
     const g = new THREE.Group();
     for (let i = 0; i < 9; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 3.3), i % 2 ? wood : dark);
@@ -970,9 +1023,9 @@ export class World {
     const roofColor = mapId === "salju" ? "#dce6ee" : mapId === "savana" ? "#c28f52" : "#3c3127";
     const darkColor = mapId === "salju" ? "#2c3138" : mapId === "savana" ? "#4a3320" : "#2d2117";
 
-    const wood = new THREE.MeshStandardMaterial({ color: woodColor, roughness: 0.92, flatShading: true });
-    const roof = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.95, flatShading: true });
-    const dark = new THREE.MeshStandardMaterial({ color: darkColor, roughness: 0.95, flatShading: true });
+    const wood = new THREE.MeshLambertMaterial({ color: woodColor, flatShading: true });
+    const roof = new THREE.MeshLambertMaterial({ color: roofColor, flatShading: true });
+    const dark = new THREE.MeshLambertMaterial({ color: darkColor, flatShading: true });
 
     const [cx, cz] = mapId === "salju" ? [88, -112] : mapId === "savana" ? [108, -98] : [115, -125];
     const cy = heightAt(cx, cz);
@@ -1296,7 +1349,7 @@ export class World {
       const fallSpd = isSnow ? 3.2 : 20.0;
       const driftX = isSnow ? 1.4 : 1.8;
       const arr = this.precipPos;
-      const n = arr.length / 3;
+      const n = Math.min(arr.length / 3, this.precip.geometry.drawRange.count);
       for (let i = 0; i < n; i++) {
         const ix = i * 3;
         arr[ix] += driftX * dt;
