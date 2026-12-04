@@ -794,24 +794,43 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
       {/* ─────────── kontrol sentuh ─────────── */}
       {touch && game && (
         <>
-          {/* Kiri bawah: Analog 360° (+ dorong atas untuk LARI) & tombol Postur / Lompat */}
+          {/* Kiri bawah: saat scope = tombol tahan Napas besar (jempol kiri tahan napas, jempol kanan bidik+tembak); saat bebas = Analog 360° + Postur */}
           <div className="absolute bottom-3 left-4 flex items-end gap-3">
-            <AnalogJoystick
-              sprinting={hud.sprinting}
-              onChange={(x, y, sprint) => game.setMoveInput(x, y, sprint)}
-            />
-            <div className="mb-1 flex flex-col gap-2">
-              <TouchBtn label="↑" className="h-10 w-10 text-sm" onPress={() => game.jump()} />
-              <TouchBtn
-                label={hud.posture === "prone" ? "T" : hud.posture === "crouch" ? "J" : "B"}
-                className="h-10 w-10 text-xs"
-                active={hud.posture !== "stand"}
-                onPress={() => game.cyclePosture()}
-              />
-            </div>
+            {hud.scoped ? (
+              <div className="mb-1 flex items-end gap-2.5">
+                <TouchBtn
+                  label="Napas"
+                  className="h-16 w-16 text-xs"
+                  active={hud.holding}
+                  onPress={() => game.setHold(true)}
+                  onRelease={() => game.setHold(false)}
+                />
+                <TouchBtn
+                  label={hud.posture === "prone" ? "T" : hud.posture === "crouch" ? "J" : "B"}
+                  className="h-10 w-10 text-xs"
+                  active={hud.posture !== "stand"}
+                  onPress={() => game.cyclePosture()}
+                />
+              </div>
+            ) : (
+              <>
+                <AnalogJoystick
+                  sprinting={hud.sprinting}
+                  onChange={(x, y, sprint) => game.setMoveInput(x, y, sprint)}
+                />
+                <div className="mb-1 flex flex-col gap-2">
+                  <TouchBtn
+                    label={hud.posture === "prone" ? "T" : hud.posture === "crouch" ? "J" : "B"}
+                    className="h-10 w-10 text-xs"
+                    active={hud.posture !== "stand"}
+                    onPress={() => game.cyclePosture()}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Kanan bawah: Zoom/Zero/Tandai/Thermal (saat scope) atau Panggil/Angin (saat bebas), lalu Teropong & Tembak */}
+          {/* Kanan bawah: Zoom/Zero/Tandai/Thermal (saat scope) atau Panggil/Angin/Lompat (saat bebas), lalu Teropong & Tembak */}
           <div className="absolute bottom-3 right-4 flex flex-col items-end gap-2">
             {hud.scoped ? (
               <div className="flex items-center gap-1.5">
@@ -844,18 +863,10 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
                   active={hud.callCooldown > 0}
                   onPress={() => game.triggerAnimalCall()}
                 />
+                <TouchBtn label="↑" className="h-10 w-10 text-sm" onPress={() => game.jump()} />
               </div>
             )}
             <div className="flex items-end gap-2.5">
-              {hud.scoped && (
-                <TouchBtn
-                  label="Napas"
-                  className="h-12 w-12 text-[10px]"
-                  active={hud.holding}
-                  onPress={() => game.setHold(true)}
-                  onRelease={() => game.setHold(false)}
-                />
-              )}
               <TouchBtn label="Teropong" className="h-12 w-12 text-[9px]" active={hud.scoped} onPress={() => game.toggleScope()} />
               <TouchBtn label="Tembak" className="h-16 w-16 !border-blaze !bg-blaze/85 text-sm !text-ink" onPress={() => game.fire()} />
             </div>

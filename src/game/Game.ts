@@ -148,6 +148,7 @@ export class Game {
   private loadout: ComputedLoadout = computeLoadout(DEFAULT_LOADOUT);
   private zeroAngles: number[] = computeZeroAngles(this.loadout.muzzleV, this.loadout.dragK);
   private settings: GameSettings = loadSettings();
+  private renderPR = 1;
 
   // pemain & gerak bebas
   private playerX = 0;
@@ -308,8 +309,21 @@ export class Game {
     this.settings = { ...s };
     this.sfx.setVolume(s.volume);
     const dpr = window.devicePixelRatio || 1;
-    const pr = s.graphics === "low" ? 1 : s.graphics === "medium" ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+    const pr = this.isTouch
+      ? s.graphics === "low"
+        ? 0.85
+        : s.graphics === "medium"
+          ? Math.min(dpr, 1.15)
+          : Math.min(dpr, 1.4)
+      : s.graphics === "low"
+        ? 1
+        : s.graphics === "medium"
+          ? Math.min(dpr, 1.5)
+          : Math.min(dpr, 2);
+    this.renderPR = pr;
     this.renderer.setPixelRatio(pr);
+    this.camera.far = s.graphics === "low" ? 950 : s.graphics === "medium" ? 1500 : this.isTouch ? 1650 : 2600;
+    this.scene.environmentIntensity = s.graphics === "low" ? 0.25 : s.graphics === "medium" ? 0.35 : 0.45;
     this.resize();
   }
 
@@ -2008,7 +2022,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.max(1, this.renderPR);
     this.reticle.width = Math.round(window.innerWidth * dpr);
     this.reticle.height = Math.round(window.innerHeight * dpr);
     this.rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
