@@ -811,13 +811,39 @@ export default function Hud({ hud, toasts, result, message, game, touch, onPause
             </div>
           </div>
 
-          {/* Kanan bawah: Zoom/Zero (saat scope), Napas, Teropong, Tembak */}
+          {/* Kanan bawah: Zoom/Zero/Tandai/Thermal (saat scope) atau Panggil/Angin (saat bebas), lalu Teropong & Tembak */}
           <div className="absolute bottom-3 right-4 flex flex-col items-end gap-2">
-            {hud.scoped && (
+            {hud.scoped ? (
               <div className="flex items-center gap-1.5">
+                {hud.hasThermal && (
+                  <TouchBtn
+                    label="Thrm"
+                    className="h-9 w-9 text-[9px]"
+                    active={hud.thermalOn}
+                    onPress={() => game.toggleThermal()}
+                  />
+                )}
+                <TouchBtn label="Spot" className="h-9 w-9 text-[9px]" onPress={() => game.spotTarget()} />
                 <TouchBtn label={`Z ${hud.zero}`} className="h-9 w-9 text-[9px]" onPress={() => game.cycleZero(1, true)} />
                 <TouchBtn label="−" className="h-9 w-9 text-lg" onPress={() => game.zoomBy(1 / 1.3)} />
                 <TouchBtn label="+" className="h-9 w-9 text-lg" onPress={() => game.zoomBy(1.3)} />
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                {hud.gameMode === "practice" && (
+                  <TouchBtn
+                    label={hud.windLocked ? "Angin:0" : "Angin"}
+                    className="h-9 px-2.5 text-[9px]"
+                    active={!hud.windLocked}
+                    onPress={() => game.togglePracticeWind()}
+                  />
+                )}
+                <TouchBtn
+                  label={hud.callCooldown > 0 ? `${Math.ceil(hud.callCooldown)}d` : "Panggil"}
+                  className="h-9 px-2.5 text-[9px]"
+                  active={hud.callCooldown > 0}
+                  onPress={() => game.triggerAnimalCall()}
+                />
               </div>
             )}
             <div className="flex items-end gap-2.5">

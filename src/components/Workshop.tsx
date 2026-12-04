@@ -424,7 +424,7 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
 
         {/* ─────────── FLOATING RIGHT TELEMETRY PANEL ─────────── */}
         {telemetryOpen ? (
-          <aside className="plate scroll-thin absolute right-3 top-3 z-20 max-h-[calc(100%-175px)] w-[272px] overflow-y-auto p-4 sm:right-5 sm:top-4 sm:w-[292px]">
+          <aside className="plate scroll-thin absolute right-3 top-3 z-20 max-h-[calc(100%-175px)] w-[272px] overflow-y-auto p-4 sm:right-5 sm:top-4 sm:w-[292px] [@media(max-height:520px)]:top-2 [@media(max-height:520px)]:max-h-[calc(100%-96px)] [@media(max-height:520px)]:w-[230px] [@media(max-height:520px)]:p-2.5">
             <div className="flex items-start justify-between gap-2 border-b border-bone/15 pb-3">
               <div>
                 <div className="flex items-center gap-1.5">

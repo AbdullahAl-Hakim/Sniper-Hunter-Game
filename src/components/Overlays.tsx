@@ -32,47 +32,47 @@ export function Pause({
   onEnd: () => void;
 }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-ink/75 px-6 font-hud backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Jeda">
-      <div className="plate anim-rise w-full max-w-sm p-7">
-        <div className="text-[11px] font-semibold tracking-[0.3em] text-reed">PERBURUAN DIJEDA</div>
-        <h2 className="mt-1 font-display text-7xl leading-none font-black text-bone">JEDA</h2>
-        <div className="rule-ticks mt-4 h-2 opacity-60" />
+    <div className="absolute inset-0 flex items-center justify-center bg-ink/75 p-4 font-hud backdrop-blur-sm sm:px-6" role="dialog" aria-modal="true" aria-label="Jeda">
+      <div className="plate scroll-thin anim-rise max-h-[92dvh] w-full max-w-sm overflow-y-auto p-7 [@media(max-height:520px)]:p-4">
+        <div className="text-[11px] font-semibold tracking-[0.3em] text-reed [@media(max-height:520px)]:text-[9px]">PERBURUAN DIJEDA</div>
+        <h2 className="mt-1 font-display text-7xl leading-none font-black text-bone [@media(max-height:520px)]:text-4xl">JEDA</h2>
+        <div className="rule-ticks mt-4 h-2 opacity-60 [@media(max-height:520px)]:mt-2.5 [@media(max-height:520px)]:h-1" />
         {hud && (
-          <div className="tnum mt-4 grid grid-cols-3 gap-3 font-data">
+          <div className="tnum mt-4 grid grid-cols-3 gap-3 font-data [@media(max-height:520px)]:mt-2.5">
             <div>
               <div className="text-[10px] tracking-[0.2em] text-reed">SKOR</div>
-              <div className="text-xl font-semibold text-bone">{fmt(hud.score)}</div>
+              <div className="text-xl font-semibold text-bone [@media(max-height:520px)]:text-base">{fmt(hud.score)}</div>
             </div>
             <div>
               <div className="text-[10px] tracking-[0.2em] text-reed">BURUAN</div>
-              <div className="text-xl font-semibold text-bone">{hud.kills}</div>
+              <div className="text-xl font-semibold text-bone [@media(max-height:520px)]:text-base">{hud.kills}</div>
             </div>
             <div>
               <div className="text-[10px] tracking-[0.2em] text-reed">PELURU</div>
-              <div className="text-xl font-semibold text-bone">{hud.mag + hud.reserve}</div>
+              <div className="text-xl font-semibold text-bone [@media(max-height:520px)]:text-base">{hud.mag + hud.reserve}</div>
             </div>
           </div>
         )}
-        <div className="mt-6 flex flex-col gap-2.5">
+        <div className="mt-6 flex flex-col gap-2.5 [@media(max-height:520px)]:mt-3 [@media(max-height:520px)]:gap-1.5">
           <button
             type="button"
             autoFocus
             onClick={onResume}
-            className="bg-blaze px-6 py-3 font-display text-2xl font-black tracking-wide text-ink transition-colors hover:bg-[#ff8442]"
+            className="bg-blaze px-6 py-3 font-display text-2xl font-black tracking-wide text-ink transition-colors hover:bg-[#ff8442] [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-xl"
           >
             LANJUTKAN
           </button>
           <button
             type="button"
             onClick={onSettings}
-            className="border border-bone/30 px-6 py-2.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-blaze hover:text-bone"
+            className="border border-bone/30 px-6 py-2.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-blaze hover:text-bone [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-sm"
           >
             Pengaturan
           </button>
           <button
             type="button"
             onClick={onEnd}
-            className="border border-bone/30 px-6 py-2.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-bone hover:text-bone"
+            className="border border-bone/30 px-6 py-2.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-bone hover:text-bone [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-sm"
           >
             Akhiri perburuan
           </button>
@@ -105,7 +105,7 @@ export function Results({
 }) {
   return (
     <div className="scroll-thin absolute inset-0 overflow-y-auto bg-ink/80 font-hud backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Laporan perburuan">
-      <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 py-10">
+      <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 py-10 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-4">
         <div className="anim-rise">
           <div className="flex items-center gap-3 text-[12px] font-semibold tracking-[0.34em] text-reed">
             <span>
@@ -131,8 +131,8 @@ export function Results({
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2">
-            <div className="tnum font-display text-[clamp(5rem,18vw,10rem)] leading-[0.8] font-black text-bone">{fmt(s.score)}</div>
+          <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2 [@media(max-height:520px)]:mt-2">
+            <div className="tnum font-display text-[clamp(5rem,18vw,10rem)] leading-[0.8] font-black text-bone [@media(max-height:520px)]:text-6xl">{fmt(s.score)}</div>
             <div className="pb-2">
               <div className="text-sm font-semibold tracking-[0.28em] text-reed">POIN</div>
               {s.newBest ? (
@@ -143,7 +143,7 @@ export function Results({
             </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 [@media(max-height:520px)]:mt-4 [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:gap-y-2">
             <Stat label="BURUAN" value={String(s.kills)} />
             <Stat label="AKURASI" value={String(s.accuracy)} unit="%" />
             <Stat label="TERJAUH" value={s.longest ? String(s.longest) : "—"} unit={s.longest ? "m" : undefined} />
@@ -176,7 +176,7 @@ export function Results({
             </div>
           )}
 
-          <div className="mt-8">
+          <div className="mt-8 [@media(max-height:520px)]:mt-4">
             <div className="text-[11px] font-semibold tracking-[0.28em] text-reed">
               TROFI{!s.assist && <span className="ml-3 text-blaze">TANPA PEMANDU ×1,5</span>}
             </div>
@@ -206,19 +206,19 @@ export function Results({
             )}
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap gap-3 [@media(max-height:520px)]:mt-4">
             <button
               type="button"
               autoFocus
               onClick={onAgain}
-              className="bg-blaze px-8 py-3.5 font-display text-2xl font-black tracking-wide text-ink transition-colors hover:bg-[#ff8442]"
+              className="bg-blaze px-8 py-3.5 font-display text-2xl font-black tracking-wide text-ink transition-colors hover:bg-[#ff8442] [@media(max-height:520px)]:px-6 [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-xl"
             >
               BERBURU LAGI ▸
             </button>
             <button
               type="button"
               onClick={onMenu}
-              className="border border-bone/30 px-6 py-3.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-bone hover:text-bone"
+              className="border border-bone/30 px-6 py-3.5 text-lg font-medium tracking-wide text-bone/90 transition-colors hover:border-bone hover:text-bone [@media(max-height:520px)]:px-5 [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-sm"
             >
               Menu utama
             </button>
