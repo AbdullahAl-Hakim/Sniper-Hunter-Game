@@ -342,17 +342,17 @@ export default function Menu({
           <section className="anim-rise flex flex-1 flex-col justify-between gap-4">
             <div>
               {/* Top sub-header */}
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 [@media(max-height:520px)]:mb-2 [@media(max-height:520px)]:gap-2">
+                <div className="flex items-center gap-3 [@media(max-height:520px)]:gap-2">
                   <button
                     type="button"
                     onClick={() => setStep("hub")}
-                    className="border border-bone/35 bg-ink/75 px-3.5 py-2 text-sm font-semibold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:text-blaze"
+                    className="border border-bone/35 bg-ink/75 px-3.5 py-2 text-sm font-semibold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:text-blaze [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1 [@media(max-height:520px)]:text-xs"
                   >
                     ← Kembali
                   </button>
                   <div>
-                    <div className="text-[10px] font-semibold tracking-[0.28em] text-reed uppercase hud-shadow">
+                    <div className="text-[10px] font-semibold tracking-[0.28em] text-reed uppercase hud-shadow [@media(max-height:520px)]:text-[8px]">
                       {step === "hunt"
                         ? "BERBURU BEBAS"
                         : step === "mission"
@@ -361,7 +361,7 @@ export default function Menu({
                             ? "MODE PERCOBAAN · PANEL SPAWN [F2]"
                             : "MODE LATIHAN"}
                     </div>
-                    <h2 className="font-display text-3xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-4xl">
+                    <h2 className="font-display text-3xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-4xl [@media(max-height:520px)]:text-xl">
                       {step === "hunt"
                         ? "PILIH ARENA BERBURU"
                         : step === "mission"
@@ -374,7 +374,7 @@ export default function Menu({
                 </div>
 
                 {/* Quick options inline */}
-                <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2">
+                <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1">
                   <Segmented<"on" | "off">
                     label="Pemandu balistik"
                     value={opts.assist ? "on" : "off"}
@@ -400,7 +400,7 @@ export default function Menu({
               {/* ── HUNT & SANDBOX: Pemilih Waktu & Cuaca + 3 Tall Vertical Biome Poster Cards ── */}
               {(step === "hunt" || step === "sandbox") && (
                 <>
-                  <div className="plate mb-4 flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+                  <div className="plate mb-4 flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5 [@media(max-height:520px)]:mb-2 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1.5">
                     <Segmented<TimeOfDay>
                       label="Waktu berburu"
                       value={curTime}
@@ -463,24 +463,24 @@ export default function Menu({
                         />
                         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.06)_36%,rgba(8,11,7,0.34)_64%,rgba(8,11,7,0.95)_100%)]" />
 
-                        <div className="relative z-10 flex items-center justify-between p-4">
-                          <span className="border border-bone/30 bg-ink/70 px-2.5 py-0.5 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                        <div className="relative z-10 flex items-center justify-between p-4 [@media(max-height:520px)]:p-2.5">
+                          <span className="border border-bone/30 bg-ink/70 px-2.5 py-0.5 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs [@media(max-height:520px)]:px-1.5 [@media(max-height:520px)]:text-[9px]">
                             {step === "sandbox" ? `SANDBOX 0${idx + 1}` : `ARENA 0${idx + 1}`}
                           </span>
-                          <span className="border border-brass/50 bg-ink/75 px-2.5 py-0.5 font-data text-[11px] font-semibold text-brass backdrop-blur-xs">
+                          <span className="border border-brass/50 bg-ink/75 px-2.5 py-0.5 font-data text-[11px] font-semibold text-brass backdrop-blur-xs [@media(max-height:520px)]:px-1.5 [@media(max-height:520px)]:text-[9px]">
                             {windLabel(m.windMult)}
                           </span>
                         </div>
 
-                        <div className="relative z-10 p-5">
-                          <div className="text-[11px] font-semibold tracking-[0.22em] text-emerald-300 uppercase hud-shadow">
+                        <div className="relative z-10 p-5 [@media(max-height:520px)]:p-2.5">
+                          <div className="text-[11px] font-semibold tracking-[0.22em] text-emerald-300 uppercase hud-shadow [@media(max-height:520px)]:text-[9px]">
                             {m.climate}
                           </div>
-                          <h3 className="mt-0.5 font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow">
+                          <h3 className="mt-0.5 font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow [@media(max-height:520px)]:text-2xl">
                             {m.name}
                           </h3>
-                          <p className="mt-1.5 text-sm leading-snug text-bone/90 hud-shadow">{m.subtitle}</p>
-                          <div className="mt-2 font-data text-xs text-reed">
+                          <p className="mt-1.5 text-sm leading-snug text-bone/90 hud-shadow [@media(max-height:520px)]:mt-0.5 [@media(max-height:520px)]:line-clamp-2 [@media(max-height:520px)]:text-[11px]">{m.subtitle}</p>
+                          <div className="mt-2 font-data text-xs text-reed [@media(max-height:520px)]:hidden">
                             {step === "sandbox" ? "Tekan F2 di dalam game untuk Panel Spawn & AI" : m.habitat}
                           </div>
 
@@ -492,7 +492,7 @@ export default function Menu({
                               onChange(next);
                               onStart(next);
                             }}
-                            className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-4 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                            className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-4 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-base"
                           >
                             {step === "sandbox" ? "MULAI SANDBOX ▸" : "MULAI BERBURU ▸"}
                           </button>
@@ -556,15 +556,15 @@ export default function Menu({
                           </span>
                         </div>
 
-                        <div className="relative z-10 p-4">
-                          <div className="font-data text-[10px] tracking-[0.2em] text-emerald-300 uppercase hud-shadow">
+                        <div className="relative z-10 p-4 [@media(max-height:520px)]:p-2.5">
+                          <div className="font-data text-[10px] tracking-[0.2em] text-emerald-300 uppercase hud-shadow [@media(max-height:520px)]:text-[9px]">
                             MISI 0{idx + 1} · {m.locationLabel}
                           </div>
-                          <h3 className="mt-1 font-display text-2xl leading-[0.95] font-black tracking-wide text-bone hud-shadow">
+                          <h3 className="mt-1 font-display text-2xl leading-[0.95] font-black tracking-wide text-bone hud-shadow [@media(max-height:520px)]:text-lg">
                             {m.title}
                           </h3>
-                          <div className="mt-1.5 text-xs font-medium text-bone/85 hud-shadow">{m.habitatLabel}</div>
-                          <div className="mt-2 border-t border-bone/20 pt-2 text-xs leading-snug text-bone/90">
+                          <div className="mt-1.5 text-xs font-medium text-bone/85 hud-shadow [@media(max-height:520px)]:hidden">{m.habitatLabel}</div>
+                          <div className="mt-2 border-t border-bone/20 pt-2 text-xs leading-snug text-bone/90 [@media(max-height:520px)]:mt-1.5 [@media(max-height:520px)]:pt-1.5 [@media(max-height:520px)]:text-[11px]">
                             {m.objectiveText}
                           </div>
 
@@ -576,7 +576,7 @@ export default function Menu({
                               onChange(next);
                               onStart(next);
                             }}
-                            className="mt-3.5 flex w-full items-center justify-center gap-1.5 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-3 py-2.5 font-display text-xl font-black tracking-wider text-ink uppercase shadow-[0_6px_18px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                            className="mt-3.5 flex w-full items-center justify-center gap-1.5 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-3 py-2.5 font-display text-xl font-black tracking-wider text-ink uppercase shadow-[0_6px_18px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-base"
                           >
                             MULAI MISI ▸
                           </button>
@@ -589,25 +589,25 @@ export default function Menu({
 
               {/* ── PRACTICE: Tall Poster Card + Range Controls ── */}
               {step === "practice" && (
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr]">
-                  <div className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden border-2 border-emerald-300 bg-ink shadow-[0_0_32px_rgba(52,211,153,0.3)] lg:min-h-[500px]">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr] [@media(max-height:520px)]:grid-cols-[240px_1fr] [@media(max-height:520px)]:gap-2.5">
+                  <div className="group relative flex min-h-[420px] flex-col justify-between overflow-hidden border-2 border-emerald-300 bg-ink shadow-[0_0_32px_rgba(52,211,153,0.3)] lg:min-h-[500px] [@media(max-height:520px)]:min-h-[215px]">
                     <img
                       src={latihanImg}
                       alt="Lapangan Latihan"
                       className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.1)_38%,rgba(8,11,7,0.45)_65%,rgba(8,11,7,0.95)_100%)]" />
-                    <div className="relative z-10 p-4">
-                      <span className="border border-bone/30 bg-ink/75 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                    <div className="relative z-10 p-4 [@media(max-height:520px)]:p-2.5">
+                      <span className="border border-bone/30 bg-ink/75 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs [@media(max-height:520px)]:px-1.5 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[9px]">
                         100–400 M · AMUNISI ∞
                       </span>
                     </div>
-                    <div className="relative z-10 p-5">
-                      <h3 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow">
+                    <div className="relative z-10 p-5 [@media(max-height:520px)]:p-2.5">
+                      <h3 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow [@media(max-height:520px)]:text-2xl">
                         LAPANGAN TEMBAK
                       </h3>
-                      <p className="mt-2 text-sm leading-snug text-bone/90 hud-shadow">
-                        Sasaran statis 100–400 m + sasaran bergerak 150 m. Tekan <Key>G</Key> untuk atur angin.
+                      <p className="mt-2 text-sm leading-snug text-bone/90 hud-shadow [@media(max-height:520px)]:mt-1 [@media(max-height:520px)]:text-[11px]">
+                        Sasaran statis 100–400 m + sasaran bergerak 150 m.{!touch && <> Tekan <Key>G</Key> untuk atur angin.</>}
                       </p>
                       <button
                         type="button"
@@ -616,24 +616,24 @@ export default function Menu({
                           onChange(next);
                           onStart(next);
                         }}
-                        className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px"
+                        className="mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all hover:brightness-110 active:translate-y-px [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-base"
                       >
                         MULAI LATIHAN ▸
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div className="plate p-5">
-                      <h3 className="font-display text-2xl font-bold tracking-wide text-bone">PANDUAN MENEMBAK</h3>
-                      <div className="rule-ticks mt-2 h-1.5 opacity-60" />
-                      <ol className="mt-4 space-y-3">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [@media(max-height:520px)]:grid-cols-2 [@media(max-height:520px)]:gap-2.5">
+                    <div className="plate p-5 [@media(max-height:520px)]:p-3">
+                      <h3 className="font-display text-2xl font-bold tracking-wide text-bone [@media(max-height:520px)]:text-lg">PANDUAN MENEMBAK</h3>
+                      <div className="rule-ticks mt-2 h-1.5 opacity-60 [@media(max-height:520px)]:mt-1.5 [@media(max-height:520px)]:h-1" />
+                      <ol className="mt-4 space-y-3 [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:space-y-1.5">
                         {STEPS.map(([title, body], i) => (
                           <li key={title} className="grid grid-cols-[1.6rem_1fr] gap-x-2">
-                            <span className="font-data text-sm font-semibold text-blaze">
+                            <span className="font-data text-sm font-semibold text-blaze [@media(max-height:520px)]:text-xs">
                               {String(i + 1).padStart(2, "0")}
                             </span>
-                            <p className="text-sm leading-snug text-bone/85">
+                            <p className="text-sm leading-snug text-bone/85 [@media(max-height:520px)]:text-[11px]">
                               <b className="font-semibold tracking-wide text-bone">{title}.</b> {body}
                             </p>
                           </li>
@@ -641,19 +641,18 @@ export default function Menu({
                       </ol>
                     </div>
 
-                    <div className="plate p-5">
+                    <div className="plate p-5 [@media(max-height:520px)]:p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-2xl font-bold tracking-wide text-bone">KONTROL</h3>
-                        <span className="tnum font-data text-[11px] text-reed">
+                        <h3 className="font-display text-2xl font-bold tracking-wide text-bone [@media(max-height:520px)]:text-lg">KONTROL</h3>
+                        <span className="tnum font-data text-[11px] text-reed [@media(max-height:520px)]:text-[9px]">
                           {computed.rifleLabel} · {Math.round(computed.muzzleV)} m/dtk
                         </span>
                       </div>
-                      <div className="rule-ticks mt-2 h-1.5 opacity-60" />
-                      <div className="mt-4">
+                      <div className="rule-ticks mt-2 h-1.5 opacity-60 [@media(max-height:520px)]:mt-1.5 [@media(max-height:520px)]:h-1" />
+                      <div className="mt-4 [@media(max-height:520px)]:mt-2">
                         {touch ? (
-                          <p className="text-base leading-snug text-bone/85">
-                            <b className="font-semibold text-bone">Layar sentuh.</b> Geser layar untuk membidik. Tombol
-                            tembak, teropong, napas, zoom, dan zero muncul otomatis di layar.
+                          <p className="text-base leading-snug text-bone/85 [@media(max-height:520px)]:text-xs">
+                            <b className="font-semibold text-bone">Layar sentuh.</b> Analog kiri untuk jalan (dorong penuh ke atas untuk lari). Geser sisi kanan untuk membidik. Tombol tembak, teropong, napas, tandai, panggil, zoom, dan zero tersedia di layar.
                           </p>
                         ) : (
                           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5">
