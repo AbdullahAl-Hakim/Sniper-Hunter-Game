@@ -492,9 +492,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 export function loadSettings(): GameSettings {
+  const isTouch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const fallback: GameSettings = { ...DEFAULT_SETTINGS, graphics: isTouch ? "medium" : DEFAULT_SETTINGS.graphics };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     const hipSens =
       typeof parsed.hipSens === "number" && Number.isFinite(parsed.hipSens)
