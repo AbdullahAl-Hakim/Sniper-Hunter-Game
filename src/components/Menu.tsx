@@ -161,16 +161,16 @@ export default function Menu({
       {/* Vignette gelap halus agar kartu vertikal menyala kontras */}
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.84)_0%,rgba(8,11,7,0.42)_45%,rgba(8,11,7,0.88)_100%)]" />
 
-      <div className="relative mx-auto flex min-h-full max-w-[1440px] flex-col justify-between gap-5 px-4 py-5 sm:px-8 sm:py-6 lg:px-10">
+      <div className="relative mx-auto flex min-h-full max-w-[1440px] flex-col justify-between gap-5 px-4 py-5 sm:px-8 sm:py-6 lg:px-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:px-4 [@media(max-height:520px)]:py-2.5">
         {/* ─────────── Top Header Bar ─────────── */}
-        <header className="anim-rise flex flex-wrap items-center justify-between gap-4 border-b border-bone/15 pb-3.5">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.34em] text-reed">
+        <header className="anim-rise flex flex-wrap items-center justify-between gap-4 border-b border-bone/15 pb-3.5 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-2">
+          <div className="flex shrink-0 flex-col">
+            <div className="flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.34em] text-reed [@media(max-height:520px)]:text-[9px] [@media(max-height:520px)]:tracking-[0.24em]">
               <span>SNIPER HUNTER</span>
-              <span className="rule-ticks h-1.5 w-16 opacity-70" />
+              <span className="rule-ticks h-1.5 w-16 opacity-70 [@media(max-height:520px)]:hidden" />
               <span>3D</span>
             </div>
-            <h1 className="relative mt-0.5 w-fit font-display text-5xl leading-[0.82] font-black tracking-[-0.01em] text-bone hud-shadow sm:text-6xl">
+            <h1 className="relative mt-0.5 w-fit font-display text-5xl leading-[0.82] font-black tracking-[-0.01em] text-bone hud-shadow sm:text-6xl [@media(max-height:520px)]:text-3xl">
               RIMBA
               <svg
                 viewBox="0 0 40 40"
@@ -184,26 +184,26 @@ export default function Menu({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2 sm:gap-5">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 [@media(max-height:520px)]:flex-nowrap [@media(max-height:520px)]:gap-2">
+            <div className="plate flex flex-wrap items-center gap-4 px-3.5 py-2 sm:gap-5 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1">
               <div className="leading-tight">
-                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed">REKOR</div>
-                <div className="tnum font-data text-lg font-semibold text-bone">
+                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed [@media(max-height:520px)]:text-[8px]">REKOR</div>
+                <div className="tnum font-data text-lg font-semibold text-bone [@media(max-height:520px)]:text-xs">
                   {best > 0 ? best.toLocaleString("id-ID") : "—"}
                 </div>
               </div>
-              <div className="h-7 w-px bg-bone/15" />
+              <div className="h-7 w-px bg-bone/15 [@media(max-height:520px)]:h-5" />
               <div className="leading-tight">
-                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed">DANA</div>
-                <div className="tnum font-data text-lg font-semibold text-brass">
+                <div className="text-[10px] font-semibold tracking-[0.26em] text-reed [@media(max-height:520px)]:text-[8px]">DANA</div>
+                <div className="tnum font-data text-lg font-semibold text-brass [@media(max-height:520px)]:text-xs">
                   ${profile.money.toLocaleString("id-ID")}
                 </div>
               </div>
-              <div className="hidden h-7 w-px bg-bone/15 sm:block" />
+              <div className="hidden h-7 w-px bg-bone/15 sm:block [@media(max-height:520px)]:h-5" />
               <div className="hidden leading-tight sm:block">
-                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed">LOADOUT</div>
+                <div className="text-[10px] font-semibold tracking-[0.24em] text-reed [@media(max-height:520px)]:text-[8px]">LOADOUT</div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-display text-lg leading-none font-bold tracking-wide text-bone">
+                  <span className="font-display text-lg leading-none font-bold tracking-wide text-bone [@media(max-height:520px)]:text-sm">
                     {computed.rifleLabel}
                   </span>
                   {computed.suppressed && (
@@ -215,18 +215,18 @@ export default function Menu({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 [@media(max-height:520px)]:gap-1.5">
               <button
                 type="button"
                 onClick={onOpenWorkshop}
-                className="border border-brass/70 bg-brass/20 px-4 py-2.5 text-sm font-bold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:bg-blaze hover:text-ink"
+                className="border border-brass/70 bg-brass/20 px-4 py-2.5 text-sm font-bold tracking-[0.18em] text-bone uppercase backdrop-blur-xs transition-colors hover:border-blaze hover:bg-blaze hover:text-ink [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-[11px]"
               >
                 BENGKEL &amp; TOKO
               </button>
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="border border-bone/30 bg-ink/70 px-3.5 py-2.5 text-sm font-semibold tracking-[0.18em] text-bone/90 uppercase backdrop-blur-xs transition-colors hover:border-bone hover:text-bone"
+                className="border border-bone/30 bg-ink/70 px-3.5 py-2.5 text-sm font-semibold tracking-[0.18em] text-bone/90 uppercase backdrop-blur-xs transition-colors hover:border-bone hover:text-bone [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-[11px]"
               >
                 PENGATURAN
               </button>
@@ -236,8 +236,8 @@ export default function Menu({
 
         {/* ─────────── HUB VIEW: 3 Tall Vertical Scenic Mode Cards ─────────── */}
         {step === "hub" ? (
-          <section className="flex flex-1 flex-col justify-center py-2">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+          <section className="flex flex-1 flex-col justify-center py-2 [@media(max-height:520px)]:py-0.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5 [@media(max-height:520px)]:grid-flow-col [@media(max-height:520px)]:auto-cols-fr [@media(max-height:520px)]:gap-2.5">
               {[
                 {
                   id: "hunt",
@@ -285,7 +285,7 @@ export default function Menu({
                     }
                   }}
                   style={{ animationDelay: card.delay }}
-                  className="group anim-rise relative flex min-h-[360px] cursor-pointer flex-col justify-between overflow-hidden border-2 border-emerald-400/55 bg-ink shadow-[0_0_26px_rgba(16,185,129,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-[0_0_38px_rgba(52,211,153,0.34)] sm:min-h-[460px] lg:min-h-[540px]"
+                  className="group anim-rise relative flex min-h-[360px] cursor-pointer flex-col justify-between overflow-hidden border-2 border-emerald-400/55 bg-ink shadow-[0_0_26px_rgba(16,185,129,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-[0_0_38px_rgba(52,211,153,0.34)] sm:min-h-[460px] lg:min-h-[540px] [@media(max-height:520px)]:min-h-[235px]"
                 >
                   <img
                     src={card.img}
@@ -295,20 +295,20 @@ export default function Menu({
                   <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,11,7,0.68)_0%,rgba(8,11,7,0.08)_36%,rgba(8,11,7,0.28)_62%,rgba(8,11,7,0.94)_100%)]" />
 
                   {/* Top badge */}
-                  <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
-                    <span className="border border-bone/30 bg-ink/70 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs">
+                  <div className="relative z-10 flex items-center justify-between p-4 sm:p-5 [@media(max-height:520px)]:p-2.5">
+                    <span className="border border-bone/30 bg-ink/70 px-2.5 py-1 font-data text-[11px] font-semibold tracking-[0.16em] text-bone uppercase backdrop-blur-xs [@media(max-height:520px)]:px-1.5 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[9px]">
                       {card.tag}
                     </span>
-                    <span className="font-data text-xs font-semibold text-bone/80 hud-shadow">{card.num}</span>
+                    <span className="font-data text-xs font-semibold text-bone/80 hud-shadow [@media(max-height:520px)]:text-[10px]">{card.num}</span>
                   </div>
 
                   {/* Bottom title + orange CTA */}
-                  <div className="relative z-10 p-5 sm:p-6">
-                    <h2 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-5xl">
+                  <div className="relative z-10 p-5 sm:p-6 [@media(max-height:520px)]:p-2.5">
+                    <h2 className="font-display text-4xl leading-none font-black tracking-wide text-bone hud-shadow sm:text-5xl [@media(max-height:520px)]:text-2xl">
                       {card.title}
                     </h2>
-                    <p className="mt-2.5 text-sm leading-snug text-bone/90 hud-shadow sm:text-base">{card.desc}</p>
-                    <div className="mt-5 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all group-hover:brightness-110">
+                    <p className="mt-2.5 text-sm leading-snug text-bone/90 hud-shadow sm:text-base [@media(max-height:520px)]:mt-1 [@media(max-height:520px)]:line-clamp-2 [@media(max-height:520px)]:text-[11px]">{card.desc}</p>
+                    <div className="mt-5 flex w-full items-center justify-center gap-2 bg-gradient-to-b from-[#ff8a3d] to-[#e65300] px-5 py-3 font-display text-2xl font-black tracking-wider text-ink uppercase shadow-[0_6px_20px_rgba(255,106,31,0.45)] transition-all group-hover:brightness-110 [@media(max-height:520px)]:mt-2 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-1.5 [@media(max-height:520px)]:text-base">
                       <span>{card.cta}</span>
                       <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
                         ▸
@@ -407,7 +407,7 @@ export default function Menu({
                       ]}
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5 [@media(max-height:520px)]:grid-cols-3 [@media(max-height:520px)]:gap-2.5">
                   {MAP_ORDER.map((id, idx) => {
                     const m = MAPS[id];
                     const active = opts.mapId === id;
@@ -428,7 +428,7 @@ export default function Menu({
                             onPreviewMap(id);
                           }
                         }}
-                        className={`group relative flex min-h-[380px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 sm:min-h-[450px] lg:min-h-[500px] ${
+                        className={`group relative flex min-h-[380px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 sm:min-h-[450px] lg:min-h-[500px] [@media(max-height:520px)]:min-h-[210px] ${
                           active
                             ? "border-emerald-300 shadow-[0_0_36px_rgba(52,211,153,0.4)]"
                             : "border-emerald-500/40 hover:-translate-y-0.5 hover:border-emerald-300/90"
@@ -484,7 +484,7 @@ export default function Menu({
 
               {/* ── MISSION: 5 Tall Vertical Mission Poster Cards ── */}
               {step === "mission" && (
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5 [@media(max-height:520px)]:flex [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:overflow-x-auto [@media(max-height:520px)]:pb-1">
                   {MISSIONS.map((m, idx) => {
                     const active = selectedMission.id === m.id;
                     const done = completedMissions.includes(m.id);
@@ -505,7 +505,7 @@ export default function Menu({
                             onPreviewMap(m.mapId);
                           }
                         }}
-                        className={`group relative flex min-h-[390px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 lg:min-h-[490px] ${
+                        className={`group relative flex min-h-[390px] cursor-pointer flex-col justify-between overflow-hidden border-2 bg-ink transition-all duration-300 lg:min-h-[490px] [@media(max-height:520px)]:min-h-[220px] [@media(max-height:520px)]:w-[220px] [@media(max-height:520px)]:shrink-0 ${
                           active
                             ? "border-emerald-300 shadow-[0_0_32px_rgba(52,211,153,0.4)]"
                             : "border-emerald-500/40 hover:-translate-y-0.5 hover:border-emerald-300/90"

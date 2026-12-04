@@ -166,6 +166,7 @@ export class Game {
   private stepDist = 0;
   private touchMoveX = 0;
   private touchMoveY = 0;
+  private touchSprint = false;
 
   // bidikan
   private yaw = 0;
@@ -464,6 +465,7 @@ export class Game {
     this.bobT = 0;
     this.stepDist = 0;
     this.touchMoveX = this.touchMoveY = 0;
+    this.touchSprint = false;
     this.bullet = null;
     this.bc = null;
     this.keys.clear();
@@ -667,9 +669,10 @@ export class Game {
     this.holdTouch = on;
   }
 
-  setMoveInput(x: number, y: number) {
+  setMoveInput(x: number, y: number, sprint = false) {
     this.touchMoveX = clamp(x, -1, 1);
     this.touchMoveY = clamp(y, -1, 1);
+    this.touchSprint = sprint;
   }
 
   toggleCrouch() {
@@ -881,7 +884,7 @@ export class Game {
       moveRight /= magIn;
     }
     const shiftHeld = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
-    const wantSprint = shiftHeld && !this.scoped && moveFwd > 0.2 && !this.exhausted;
+    const wantSprint = (shiftHeld || this.touchSprint) && !this.scoped && moveFwd > 0.2 && !this.exhausted;
     if (wantSprint && this.posture !== "stand") this.posture = "stand";
     this.sprinting = wantSprint && this.breath > 0.02;
 
