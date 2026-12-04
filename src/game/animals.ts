@@ -188,6 +188,7 @@ function mat(color: number) {
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const _sph = new THREE.Sphere();
 
 function limb(
   parent: THREE.Object3D,
@@ -480,6 +481,8 @@ const THERMAL_DEAD_MAT = new THREE.MeshBasicMaterial({ color: "#6e4726", fog: fa
 
 export class Animal {
   id = nextId++;
+  /** dt yang terkumpul selama update dilewati oleh LOD */
+  lodAcc = 0;
   spec: SpeciesSpec;
   root: THREE.Group;
   shadow: THREE.Mesh;
@@ -1051,6 +1054,12 @@ export class AnimalManager {
   private respawns: { id: string; at: number }[] = [];
   private time = 0;
   private thermalOn = false;
+  /** faktor populasi (preset grafis rendah = lebih sedikit hewan) */
+  private density = 1;
+  private view: THREE.PerspectiveCamera | null = null;
+  private frustum = new THREE.Frustum();
+  private projView = new THREE.Matrix4();
+  private frameNo = 0;
   private bloodMesh: THREE.InstancedMesh;
   private bloodCount = 0;
   private bloodCursor = 0;
@@ -1066,8 +1075,9 @@ export class AnimalManager {
     polygonOffsetUnits: -6,
   });
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, density = 1) {
     this.scene = scene;
+    this.density = density;
     const bloodGeo = new THREE.CircleGeometry(0.32, 8).rotateX(-Math.PI / 2);
     const bloodMat = new THREE.MeshBasicMaterial({
       color: "#6b0a0a",
@@ -1087,6 +1097,16 @@ export class AnimalManager {
     void preloadAnimalModels(() => {
       for (const a of this.animals) a.tryAttachExternalModel();
     });
+  }
+
+  /** Atur kepadatan populasi; berlaku saat populasi dibangun ulang berikutnya. */
+  setDensity(d: number) {
+    this.density = Math.min(1, Math.max(0.3, d));
+  }
+
+  /** Kamera aktif untuk LOD update: hewan jauh / di luar pandangan diperbarui lebih jarang. */
+  setView(cam: THREE.PerspectiveCamera) {
+    this.view = cam;
   }
 
   private addBloodDrop(x: number, z: number) {
@@ -1158,7 +1178,11 @@ export class AnimalManager {
       { ids: ["serigala", "serigala", "serigala"], rMin: 300, rMax: 580, los: false },
       { ids: ["beruang", "beruang"], rMin: 340, rMax: 600, los: false },
     ];
+    const extra = groups.filter((g) => !g.los).length;
+    const keepExtra = Math.round(extra * Math.max(0, this.density * 2 - 1));
+    let extraSeen = 0;
     groups.forEach((g, gi) => {
+      if (!g.los && extraSeen++ >= keepExtra) return;
       const spot = findSpot(this.rng, g.rMin, g.rMax, g.los) ?? { x: 120 + gi * 28, z: 60 };
       g.ids.forEach((id, i) => {
         const a = (i / g.ids.length) * Math.PI * 2 + this.rng();
@@ -1225,7 +1249,7 @@ export class AnimalManager {
       ["beruang"],
       ["rusa_betina", "rusa_betina"],
     ];
-    for (const ids of ambient) {
+    for (const ids of ambient.slice(0, Math.max(2, Math.round(ambient.length * this.density)))) {
       const spot = findSpot(this.rng, 170, 560, false, null, cx, cz) ?? findSpot(this.rng, 140, 560, false);
       if (!spot) continue;
       ids.forEach((id, i) => {
@@ -1266,10 +1290,41 @@ export class AnimalManager {
     wind?: THREE.Vector3,
   ) {
     this.time = time;
+    this.frameNo++;
+    const cam = this.view;
+    let narrow = false;
+    if (cam) {
+      this.projView.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      this.frustum.setFromProjectionMatrix(this.projView);
+      narrow = cam.fov < 20; // teropong: hewan yang terlihat diperbarui penuh agar mulus
+    }
     for (let i = this.animals.length - 1; i >= 0; i--) {
       const a = this.animals[i];
+      // LOD update: dekat & terlihat tiap frame; jauh tiap 2 frame; di luar pandangan tiap 4 frame
+      let every = 1;
+      if (cam && dt > 0) {
+        _sph.center.copy(a.center);
+        _sph.radius = a.boundR;
+        const visible = this.frustum.intersectsSphere(_sph);
+        // culling manual memakai bounding sphere hewan (mesh skinned tak punya bounds yang andal)
+        a.root.visible = visible;
+        a.shadow.visible = visible && !(a.dead && a.deadT > 28);
+        const d2 = a.center.distanceToSquared(cam.position);
+        if (!visible) every = d2 > 60 * 60 ? 4 : 2;
+        else if (d2 > 180 * 180 && !narrow) every = 2;
+      }
+      a.lodAcc += dt;
+      if (every > 1 && (this.frameNo + a.id) % every !== 0 && a.lodAcc < 0.25) {
+        // tetap hitung sensor agar reaksi terhadap pemain tidak tertunda
+        if (!this.frozen && wind && !a.dead && !a.removed) {
+          a.tickSense(dt, playerPos, playerNoise, playerPosture, inCover, wind);
+        }
+        continue;
+      }
+      const stepDt = a.lodAcc;
+      a.lodAcc = 0;
       if (!this.frozen || a.dead) {
-        a.update(dt, time);
+        a.update(stepDt, time);
       } else {
         a.update(0, time);
       }
@@ -1294,7 +1349,7 @@ export class AnimalManager {
       if (time < r.at) continue;
       this.respawns.splice(i, 1);
       const alive = this.animals.filter((a) => a.spec.id === r.id && !a.dead).length;
-      if (alive >= POPULATION[r.id]) continue;
+      if (alive >= Math.max(1, Math.round(POPULATION[r.id] * this.density))) continue;
       const home =
         findSpot(this.rng, 130, 340, false, null, playerPos.x, playerPos.z) ??
         findSpot(this.rng, 120, 420, false);

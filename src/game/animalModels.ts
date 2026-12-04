@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export interface ExternalAnimalRig {
@@ -84,7 +84,7 @@ function loadWolf() {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const bodyMat = new THREE.MeshStandardMaterial({ map: loadTex("/models/wolf/Wolf_Body.jpg"), roughness: 0.88, metalness: 0.04 });
+  const bodyMat = new THREE.MeshStandardMaterial({ map: loadTex("/models/wolf/Wolf_Body_1k.jpg"), roughness: 0.88, metalness: 0.04 });
   const furMat = new THREE.MeshStandardMaterial({
     map: loadTex("/models/wolf/Wolf_Fur.jpg"),
     roughness: 0.94,
@@ -93,9 +93,12 @@ function loadWolf() {
   });
   const eyeMat = new THREE.MeshStandardMaterial({ map: loadTex("/models/wolf/Wolf_Eyes_1.jpg"), roughness: 0.2, metalness: 0.1 });
 
-  new FBXLoader().load(
-    "/models/wolf/wolf.fbx",
-    (fbx) => {
+  // wolf.glb: hasil konversi wolf.fbx (2,1 MB) → GLB + kompresi meshopt (~0,43 MB)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.load(
+    "/models/wolf/wolf.glb",
+    (gltf) => {
+      const fbx = gltf.scene;
       fbx.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -104,7 +107,7 @@ function loadWolf() {
         mesh.frustumCulled = false;
       });
       const { scale, offsetX, offsetY, offsetZ, rotY } = computeFit(fbx, 1.45);
-      const clips = fbx.animations ?? [];
+      const clips = gltf.animations ?? [];
       const runClip = pickClip(clips, ["run", "gallop"]) ?? clips[0] ?? null;
       const walkClip = pickClip(clips, ["walk", "creep"]) ?? runClip;
       const idleClip = pickClip(clips, ["idle", "sit"]) ?? walkClip;
@@ -121,7 +124,7 @@ function loadWolf() {
       notifyReady();
     },
     undefined,
-    (err) => console.warn("Gagal memuat wolf.fbx:", err),
+    (err) => console.warn("Gagal memuat wolf.glb:", err),
   );
 }
 

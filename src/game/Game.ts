@@ -149,6 +149,15 @@ export class Game {
   private zeroAngles: number[] = computeZeroAngles(this.loadout.muzzleV, this.loadout.dragK);
   private settings: GameSettings = loadSettings();
   private renderPR = 1;
+  /** 0 = tanpa batas; selain itu jeda minimum antar frame (ms). */
+  private frameInterval = 0;
+  private lastRender = 0;
+  /** true bila layar penuh lain (Workshop) menutupi game: render 3D dihentikan. */
+  private suspended = false;
+  private pausedFrameDrawn = false;
+  private reticleDirty = true;
+  private reticleKey = "";
+  private vignetteCache: { key: string; canvas: HTMLCanvasElement } | null = null;
 
   // pemain & gerak bebas
   private playerX = 0;
@@ -248,7 +257,12 @@ export class Game {
     this.cb = cb;
     this.isTouch = window.matchMedia("(pointer: coarse)").matches && "ontouchstart" in window;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    // MSAA menguras bandwidth GPU HP; hanya aktif di desktop preset tinggi
+    const initialSettings = loadSettings();
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isTouch && initialSettings.graphics === "high",
+      powerPreference: "high-performance",
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -272,8 +286,8 @@ export class Game {
     this.camera.rotation.order = "YXZ";
     this.camera.position.set(0, getStandY() + 1.65, 0);
 
-    this.world = new World(this.scene, this.renderer.capabilities.getMaxAnisotropy());
-    this.animals = new AnimalManager(this.scene);
+    this.world = new World(this.scene, this.renderer.capabilities.getMaxAnisotropy(), initialSettings.graphics);
+    this.animals = new AnimalManager(this.scene, initialSettings.graphics === "low" ? 0.65 : 1);
     this.animals.onBleedOut = (a) => this.onBleedOut(a);
     this.rangeTargets = new TargetRange(this.scene);
     this.scene.add(this.particles.points, this.trail.line, this.rings.group, this.bulletVis.group, this.rifle, this.flash);
@@ -322,6 +336,11 @@ export class Game {
           : Math.min(dpr, 2);
     this.renderPR = pr;
     this.renderer.setPixelRatio(pr);
+    this.world.setQuality(s.graphics);
+    this.animals.setDensity(s.graphics === "low" ? 0.65 : 1);
+    // HP: batasi 30 FPS di preset rendah agar tidak cepat panas (thermal throttling)
+    this.frameInterval = this.isTouch && s.graphics === "low" ? 1000 / 30 : 0;
+    this.reticleDirty = true;
     this.camera.far = s.graphics === "low" ? 950 : s.graphics === "medium" ? 1500 : this.isTouch ? 1650 : 2600;
     this.scene.environmentIntensity = s.graphics === "low" ? 0.25 : s.graphics === "medium" ? 0.35 : 0.45;
     this.resize();
@@ -502,9 +521,17 @@ export class Game {
     this.emitHud();
   }
 
+  /** Hentikan render 3D sementara (mis. Workshop layar penuh terbuka). */
+  setSuspended(on: boolean) {
+    if (this.suspended === on) return;
+    this.suspended = on;
+    this.last = performance.now();
+  }
+
   pause() {
     if (this.paused || this.mode === "menu" || this.ended) return;
     this.paused = true;
+    this.pausedFrameDrawn = false;
     this.keys.clear();
     this.sfx.suspend(true);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -797,13 +824,31 @@ export class Game {
   private frame = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
+    // Workshop terbuka (punya WebGL sendiri) atau tab tersembunyi: jangan render sama sekali
+    if (this.suspended || document.hidden) {
+      this.last = now;
+      return;
+    }
+    // saat jeda, cukup gambar satu frame lalu diam (overlay menutupi layar)
+    if (this.paused) {
+      this.last = now;
+      if (!this.pausedFrameDrawn) {
+        this.pausedFrameDrawn = true;
+        this.renderer.render(this.scene, this.camera);
+      }
+      return;
+    }
+    this.pausedFrameDrawn = false;
+    if (this.frameInterval > 0 && now - this.lastRender < this.frameInterval - 1.5) return;
+    this.lastRender = now;
     const realDt = clamp((now - this.last) / 1000, 0.001, 0.05);
     this.last = now;
-    if (!this.paused) {
+    {
       const simDt = realDt * this.timeScale;
       this.simTime += simDt;
       this.updateWind(simDt);
       this.rangeTargets.update(simDt);
+      this.animals.setView(this.camera);
       if (this.mode === "menu") {
         this.animals.update(simDt, this.simTime);
       } else {
@@ -1844,20 +1889,28 @@ export class Game {
     const ctx = this.rctx;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    ctx.clearRect(0, 0, w, h);
     // sembunyikan kanvasnya sekalian, supaya sisa gambar teropong tak pernah
     // tertinggal di atas kamera peluru / menu
     const show = this.mode === "play";
     if (show !== this.reticleShown) {
       this.reticleShown = show;
       this.reticle.style.visibility = show ? "visible" : "hidden";
+      this.reticleDirty = true;
     }
     if (!show) return;
     const cx = w / 2;
     const cy = h / 2;
     const fov = this.camera.fov;
+    const hip = HIP_FOV - fov < 13.6;
 
-    if (HIP_FOV - fov < 13.6) {
+    // bidik pinggul: gambar statis, cukup digambar ulang bila ukuran/mode berubah
+    const key = hip ? `hip:${w}x${h}` : "scope";
+    if (hip && !this.reticleDirty && key === this.reticleKey) return;
+    this.reticleDirty = false;
+    this.reticleKey = key;
+    ctx.clearRect(0, 0, w, h);
+
+    if (hip) {
       // bidik pinggul: empat garis kecil
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = "rgba(0,0,0,0.45)";
@@ -1900,12 +1953,26 @@ export class Game {
       ctx.fillStyle = "rgba(8, 26, 62, 0.44)";
       ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
     }
-    const g = ctx.createRadialGradient(sx, sy, R * 0.6, sx, sy, R * 1.04);
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(0.72, thermal ? "rgba(4,12,32,0.38)" : "rgba(0,0,0,0.3)");
-    g.addColorStop(1, "rgba(0,0,0,0.97)");
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    // vinyet di-cache ke kanvas offscreen; tiap frame cukup drawImage bergeser
+    const pad = R * 0.35;
+    const half = Math.ceil(R * 1.04 + pad);
+    const vKey = `${Math.round(R)}:${thermal ? 1 : 0}`;
+    if (!this.vignetteCache || this.vignetteCache.key !== vKey) {
+      const off = this.vignetteCache?.canvas ?? document.createElement("canvas");
+      off.width = off.height = half * 2;
+      const octx = off.getContext("2d")!;
+      const g = octx.createRadialGradient(half, half, R * 0.6, half, half, R * 1.04);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.72, thermal ? "rgba(4,12,32,0.38)" : "rgba(0,0,0,0.3)");
+      g.addColorStop(1, "rgba(0,0,0,0.97)");
+      octx.clearRect(0, 0, off.width, off.height);
+      octx.fillStyle = g;
+      octx.fillRect(0, 0, off.width, off.height);
+      this.vignetteCache = { key: vKey, canvas: off };
+    }
+    const ox = clamp(sx - cx, -pad, pad);
+    const oy = clamp(sy - cy, -pad, pad);
+    ctx.drawImage(this.vignetteCache.canvas, cx + ox - half, cy + oy - half);
 
     // ── reticle first-focal-plane: 1 mil selalu 1 mil pada zoom berapa pun
     const ppm = ppr * 0.001;
@@ -2026,6 +2093,8 @@ export class Game {
     this.reticle.width = Math.round(window.innerWidth * dpr);
     this.reticle.height = Math.round(window.innerHeight * dpr);
     this.rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.reticleDirty = true;
+    this.vignetteCache = null;
   };
 
   private requestLock() {
