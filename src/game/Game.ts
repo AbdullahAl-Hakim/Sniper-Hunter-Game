@@ -7,6 +7,7 @@ import { Particles, ShockRings, Trail, makeBullet, makeFlash, makeRifle } from "
 import { Sfx } from "./audio";
 import {
   DEFAULT_LOADOUT,
+  RIFLES,
   addMoney,
   computeLoadout,
   generateContracts,
@@ -608,7 +609,7 @@ export class Game {
     };
     this.animals.nearMiss.d = Infinity;
     this.trail.reset(origin);
-    this.sfx.shot(this.loadout.suppressed, this.loadout.rifleId);
+    this.sfx.shot(this.loadout.suppressed, RIFLES[this.loadout.rifleId]?.sound ?? (this.loadout.rifleId as "243" | "308" | "338"));
     this.animals.broadcastShot(this.simTime, this.eyePos, this.loadout.hearRadius);
     this.boltT = this.boltTime;
     this.boltSound = true;

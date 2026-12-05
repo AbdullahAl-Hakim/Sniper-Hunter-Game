@@ -208,11 +208,11 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
     const sfx = sfxRef.current;
     if (sfx) {
       sfx.init();
-      sfx.shot(computed.suppressed, shownLoadout.rifle);
+      sfx.shot(computed.suppressed, shownRifleSpec.sound ?? (shownLoadout.rifle as "243" | "308" | "338"));
       sfx.bolt(0.35);
     }
     setFireSignal((n) => n + 1);
-  }, [computed.suppressed, shownLoadout.rifle]);
+  }, [computed.suppressed, shownLoadout.rifle, shownRifleSpec]);
 
   const handleRackBolt = useCallback(() => {
     const sfx = sfxRef.current;
@@ -625,7 +625,12 @@ export default function Workshop({ profile, onProfileChange, onClose }: Props) {
           {/* Horizontal attachment cards */}
           {dockOpen && (
           <div className="scroll-thin flex gap-2.5 overflow-x-auto pb-1">
-            {slotItems.map((spec) => {
+            {selectedSlot === "muzzle" && shownRifleSpec.fixedMuzzle && (
+              <div className="border border-bone/20 bg-ink/70 p-3 font-data text-xs text-bone/80">
+                Peredam menyatu dengan {shownRifleSpec.name} dan tidak bisa diganti.
+              </div>
+            )}
+            {(selectedSlot === "muzzle" && shownRifleSpec.fixedMuzzle ? [] : slotItems).map((spec) => {
               const owned = hasAttachment(profile, selectedSlot, spec.id);
               const equipped = profile.loadout[selectedSlot] === spec.id;
               const previewed = shownLoadout[selectedSlot] === spec.id && !equipped;

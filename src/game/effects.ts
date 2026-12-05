@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildWorkbenchRifle } from "./workbenchRifle";
+import type { RifleId } from "./armory";
 
 /* ───────────────────────── partikel ───────────────────────── */
 
@@ -326,7 +327,7 @@ export function makeBullet() {
 /* ───────────────────────── senapan ───────────────────────── */
 
 export interface RifleVisual {
-  rifleId?: "243" | "308" | "338";
+  rifleId?: RifleId;
   muzzle?: "none" | "suppressor" | "brake";
   optic?: "std" | "long" | "thermal";
   underbarrel?: "none" | "bipod";

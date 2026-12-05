@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { AttachmentSlot, Loadout } from "./types";
+import { RIFLES } from "./armory";
+import { buildGlbRifle } from "./glbRifle";
 
 export interface SlotRig {
   group: THREE.Group;
@@ -87,6 +89,11 @@ function createSniperCartridge(
 }
 
 export function buildWorkbenchRifle(loadout: Loadout): BuiltWorkbenchRifle {
+  // Senapan bermodel GLB; bila model belum selesai dimuat, jatuh ke rig prosedural.
+  if (RIFLES[loadout.rifle]?.glb) {
+    const glb = buildGlbRifle(loadout);
+    if (glb) return glb;
+  }
   const root = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];

@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { AttachmentSlot, Loadout } from "../game/types";
 import { buildWorkbenchRifle, type BuiltWorkbenchRifle } from "../game/workbenchRifle";
+import { onWeaponModelsLoaded } from "../game/weaponModels";
 
 interface Props {
   loadout: Loadout;
@@ -113,6 +114,8 @@ export default function WorkshopViewport({
   } | null>(null);
 
   const prevLoadoutRef = useRef<Loadout>(loadout);
+  const [modelsTick, setModelsTick] = useState(0);
+  useEffect(() => onWeaponModelsLoaded(() => setModelsTick((n) => n + 1)), []);
 
   // Sync scalar props
   useEffect(() => {
@@ -220,7 +223,7 @@ export default function WorkshopViewport({
     }
     ctx.holder.add(rig.root);
     ctx.rig = rig;
-  }, [loadout]);
+  }, [loadout, modelsTick]);
 
   // Main Three.js setup & 60fps loop
   useEffect(() => {

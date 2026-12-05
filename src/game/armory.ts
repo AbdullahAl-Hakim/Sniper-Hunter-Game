@@ -1,6 +1,8 @@
 /* ───────────────────────── tipe dasar ───────────────────────── */
 
-export type RifleId = "243" | "308" | "338";
+export type RifleId = "243" | "308" | "338" | "vss" | "lr05" | "mosin";
+/** Kaliber untuk suara tembakan. */
+export type SoundCaliber = "243" | "308" | "338";
 export type MuzzleId = "none" | "suppressor" | "brake";
 export type OpticId = "std" | "long" | "thermal";
 export type UnderbarrelId = "none" | "bipod";
@@ -21,6 +23,12 @@ export interface RifleSpec {
   recoilMult: number;
   swayMult: number;
   description: string;
+  /** Moncong bawaan yang tidak bisa dilepas (mis. peredam menyatu pada VSS). */
+  fixedMuzzle?: MuzzleId;
+  /** Pola suara tembakan. */
+  sound?: SoundCaliber;
+  /** Model 3D GLB menggantikan rig prosedural. */
+  glb?: boolean;
 }
 
 export interface AttachmentSpec<Id extends string = string> {
@@ -121,9 +129,61 @@ export const RIFLES: Record<RifleId, RifleSpec> = {
     swayMult: 1.12,
     description: "Kaliber berat jarak ekstrem dengan lintasan datar dan daya hancur tinggi untuk buruan besar.",
   },
+  vss: {
+    id: "vss",
+    name: "VSS Vintorez",
+    caliber: "9×39 mm",
+    price: 1800,
+    muzzleV: 290,
+    dragK: 0.0016,
+    dmgMult: 0.9,
+    magSize: 10,
+    totalAmmo: 30,
+    boltTime: 0.55,
+    recoilMult: 0.55,
+    swayMult: 0.95,
+    description: "Senapan subsonik dengan peredam menyatu. Nyaris tanpa suara, tetapi peluru lambat dan jatuh cepat di jarak jauh.",
+    fixedMuzzle: "suppressor",
+    sound: "243",
+    glb: true,
+  },
+  lr05: {
+    id: "lr05",
+    name: "LR05 Sniper",
+    caliber: ".338 Lapua",
+    price: 3200,
+    muzzleV: 940,
+    dragK: 0.0005,
+    dmgMult: 1.5,
+    magSize: 5,
+    totalAmmo: 15,
+    boltTime: 1.5,
+    recoilMult: 1.3,
+    swayMult: 1.0,
+    description: "Senapan runduk bolt-action jarak ekstrem dengan bipod dan teropong yang bisa dilepas.",
+    sound: "338",
+    glb: true,
+  },
+  mosin: {
+    id: "mosin",
+    name: "Mosin-Nagant",
+    caliber: "7.62×54R",
+    price: 1200,
+    muzzleV: 810,
+    dragK: 0.0008,
+    dmgMult: 1.1,
+    magSize: 5,
+    totalAmmo: 20,
+    boltTime: 1.45,
+    recoilMult: 1.1,
+    swayMult: 1.05,
+    description: "Senapan bolt-action klasik yang tangguh. Dilengkapi teropong dan peredam yang bisa dilepas.",
+    sound: "308",
+    glb: true,
+  },
 };
 
-export const RIFLE_ORDER: RifleId[] = ["308", "243", "338"];
+export const RIFLE_ORDER: RifleId[] = ["308", "243", "338", "mosin", "vss", "lr05"];
 
 /* ───────────────────────── katalog aksesoris ───────────────────────── */
 
@@ -281,7 +341,7 @@ function clamp(v: number, min: number, max: number): number {
 
 export function computeLoadout(l: Loadout): ComputedLoadout {
   const rifle = RIFLES[l.rifle] ?? RIFLES["308"];
-  const muzzle = ATTACHMENTS.muzzle[l.muzzle] ?? ATTACHMENTS.muzzle.none;
+  const muzzle = ATTACHMENTS.muzzle[rifle.fixedMuzzle ?? l.muzzle] ?? ATTACHMENTS.muzzle.none;
   const optic = ATTACHMENTS.optic[l.optic] ?? ATTACHMENTS.optic.std;
   const underbarrel = ATTACHMENTS.underbarrel[l.underbarrel] ?? ATTACHMENTS.underbarrel.none;
   const magazine = ATTACHMENTS.magazine[l.magazine] ?? ATTACHMENTS.magazine.std;
